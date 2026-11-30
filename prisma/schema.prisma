@@ -127,6 +127,7 @@ model Inquiry {
   Quotation                         Quotation[]
 
   @@index([assignedOrganizationId, status])
+  @@index([assignedUserId, status])
   @@index([guestEmail])
   @@index([status, createdAt])
   @@index([tourId])
@@ -284,7 +285,7 @@ model User {
   status                               UserStatus           @default(ACTIVE)
   // Nullable during rollout so existing users remain valid until roles are assigned.
   roleId                               String?
-  Role                                 Role? @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  Role                                 Role?                @relation(fields: [roleId], references: [id], onDelete: SetNull)
   createdAt                            DateTime             @default(now())
   updatedAt                            DateTime
   Inquiry_Inquiry_assignedUserIdToUser Inquiry[]            @relation("Inquiry_assignedUserIdToUser")

@@ -1,9 +1,10 @@
-
 import type {
   NextFunction,
   Request,
   Response,
 } from "express";
+
+import type { AuthRequest } from "../../middleware/auth.middleware";
 
 import {
   createInquirySchema,
@@ -57,8 +58,15 @@ export const inquiryController = {
     }
   },
 
-  async list(req: Request, res: Response, next: NextFunction) {
+  async list(req: AuthRequest, res: Response, next: NextFunction) {
     try {
+      if (!req.user) {
+        return res.status(401).json({
+          success: false,
+          message: "Authentication required",
+        });
+      }
+
       const validation = listInquiriesQuerySchema.safeParse(req.query);
 
       if (!validation.success) {
@@ -69,7 +77,10 @@ export const inquiryController = {
         });
       }
 
-      const result = await inquiryService.list(validation.data);
+      const result = await inquiryService.list(validation.data, {
+        userId: req.user.id,
+        dataScope: req.user.dataScope,
+      });
 
       return res.status(200).json({
         success: true,
@@ -80,8 +91,15 @@ export const inquiryController = {
     }
   },
 
-  async getById(req: Request, res: Response, next: NextFunction) {
+  async getById(req: AuthRequest, res: Response, next: NextFunction) {
     try {
+      if (!req.user) {
+        return res.status(401).json({
+          success: false,
+          message: "Authentication required",
+        });
+      }
+
       const validation = inquiryParamsSchema.safeParse(req.params);
 
       if (!validation.success) {
@@ -92,7 +110,11 @@ export const inquiryController = {
       }
 
       const inquiry = await inquiryService.getById(
-        validation.data.id
+        validation.data.id,
+        {
+          userId: req.user.id,
+          dataScope: req.user.dataScope,
+        }
       );
 
       return res.status(200).json({
@@ -104,8 +126,15 @@ export const inquiryController = {
     }
   },
 
-  async update(req: Request, res: Response, next: NextFunction) {
+  async update(req: AuthRequest, res: Response, next: NextFunction) {
     try {
+      if (!req.user) {
+        return res.status(401).json({
+          success: false,
+          message: "Authentication required",
+        });
+      }
+      
       const params = inquiryParamsSchema.safeParse(req.params);
       const body = updateInquirySchema.safeParse(req.body);
 
@@ -126,7 +155,11 @@ export const inquiryController = {
 
       const inquiry = await inquiryService.update(
         params.data.id,
-        body.data
+        body.data,
+        {
+          userId: req.user.id,
+          dataScope: req.user.dataScope,
+        }
       );
 
       return res.status(200).json({

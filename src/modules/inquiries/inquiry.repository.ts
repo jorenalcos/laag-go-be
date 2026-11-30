@@ -1,9 +1,18 @@
-
 import { randomUUID } from "crypto";
-import { Prisma, InquiryStatus, ItineraryStatus, TourStatus } from "@prisma/client";
+import {
+  Prisma,
+  InquiryStatus,
+  ItineraryStatus,
+  TourStatus,
+} from "@prisma/client";
 
 import { prisma } from "../../lib/prisma";
 import type { CreateInquiryInput } from "./inquiry.validation";
+
+export type InquiryAccess = {
+  userId: string;
+  dataScope: "ALL" | "ASSIGNED";
+};
 
 type InquiryData = Pick<
   CreateInquiryInput,
@@ -43,6 +52,53 @@ const inquiryInclude = {
     },
   },
 };
+
+function buildAccessWhere(
+  access: InquiryAccess
+): Prisma.InquiryWhereInput {
+  if (access.dataScope === "ALL") {
+    return {};
+  }
+
+  return {
+    assignedUserId: access.userId,
+  };
+}
+
+function buildInquiryWhere(
+  filters: {
+    status?: InquiryStatus;
+    search?: string;
+  },
+  access: InquiryAccess
+): Prisma.InquiryWhereInput {
+  return {
+    ...buildAccessWhere(access),
+    ...(filters.status && { status: filters.status }),
+    ...(filters.search && {
+      OR: [
+        {
+          guestName: {
+            contains: filters.search,
+            mode: "insensitive",
+          },
+        },
+        {
+          guestEmail: {
+            contains: filters.search,
+            mode: "insensitive",
+          },
+        },
+        {
+          guestPhone: {
+            contains: filters.search,
+            mode: "insensitive",
+          },
+        },
+      ],
+    }),
+  };
+}
 
 export const inquiryRepository = {
   findPublishedTour(id: string) {
@@ -137,36 +193,11 @@ export const inquiryRepository = {
       take: number;
       status?: InquiryStatus;
       search?: string;
-    }
+    },
+    access: InquiryAccess
   ) {
-    const where: Prisma.InquiryWhereInput = {
-      ...(filters.status && { status: filters.status }),
-      ...(filters.search && {
-        OR: [
-          {
-            guestName: {
-              contains: filters.search,
-              mode: "insensitive",
-            },
-          },
-          {
-            guestEmail: {
-              contains: filters.search,
-              mode: "insensitive",
-            },
-          },
-          {
-            guestPhone: {
-              contains: filters.search,
-              mode: "insensitive",
-            },
-          },
-        ],
-      }),
-    };
-
     return prisma.inquiry.findMany({
-      where,
+      where: buildInquiryWhere(filters, access),
       include: inquiryInclude,
       skip: filters.skip,
       take: filters.take,
@@ -176,55 +207,52 @@ export const inquiryRepository = {
     });
   },
 
-  count(filters: {
-    status?: InquiryStatus;
-    search?: string;
-  }) {
-    const where: Prisma.InquiryWhereInput = {
-      ...(filters.status && { status: filters.status }),
-      ...(filters.search && {
-        OR: [
-          {
-            guestName: {
-              contains: filters.search,
-              mode: "insensitive",
-            },
-          },
-          {
-            guestEmail: {
-              contains: filters.search,
-              mode: "insensitive",
-            },
-          },
-          {
-            guestPhone: {
-              contains: filters.search,
-              mode: "insensitive",
-            },
-          },
-        ],
-      }),
-    };
-
-    return prisma.inquiry.count({ where });
+  count(
+    filters: {
+      status?: InquiryStatus;
+      search?: string;
+    },
+    access: InquiryAccess
+  ) {
+    return prisma.inquiry.count({
+      where: buildInquiryWhere(filters, access),
+    });
   },
 
-  findById(id: string) {
-    return prisma.inquiry.findUnique({
-      where: { id },
+  findById(id: string, access: InquiryAccess) {
+    return prisma.inquiry.findFirst({
+      where: {
+        id,
+        ...buildAccessWhere(access),
+      },
       include: inquiryInclude,
     });
   },
 
-  update(
+  async update(
     id: string,
-    data: Prisma.InquiryUncheckedUpdateInput
+    data: Prisma.InquiryUncheckedUpdateInput,
+    access: InquiryAccess
   ) {
-    return prisma.inquiry.update({
-      where: { id },
+    const result = await prisma.inquiry.updateMany({
+      where: {
+        id,
+        ...buildAccessWhere(access),
+      },
       data: {
         ...data,
         updatedAt: new Date(),
+      },
+    });
+
+    if (result.count === 0) {
+      return null;
+    }
+
+    return prisma.inquiry.findFirst({
+      where: {
+        id,
+        ...buildAccessWhere(access),
       },
       include: inquiryInclude,
     });

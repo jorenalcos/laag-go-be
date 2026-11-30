@@ -1,9 +1,8 @@
-
 import { Router } from "express";
 
 import { inquiryController } from "./inquiry.controller";
 import { authenticate } from "../../middleware/auth.middleware";
-import { requireAdmin } from "../../middleware/admin.middleware";
+import { requirePermission } from "../../middleware/rbac.middleware";
 
 // Public guest inquiry submission
 export const publicInquiryRoutes = Router();
@@ -13,8 +12,22 @@ publicInquiryRoutes.post("/", inquiryController.create);
 // Protected inquiry management
 export const inquiryRoutes = Router();
 
-inquiryRoutes.use(authenticate, requireAdmin);
+inquiryRoutes.use(authenticate);
 
-inquiryRoutes.get("/", inquiryController.list);
-inquiryRoutes.get("/:id", inquiryController.getById);
-inquiryRoutes.patch("/:id", inquiryController.update);
+inquiryRoutes.get(
+  "/",
+  requirePermission("inquiry:read"),
+  inquiryController.list
+);
+
+inquiryRoutes.get(
+  "/:id",
+  requirePermission("inquiry:read"),
+  inquiryController.getById
+);
+
+inquiryRoutes.patch(
+  "/:id",
+  requirePermission("inquiry:update"),
+  inquiryController.update
+);

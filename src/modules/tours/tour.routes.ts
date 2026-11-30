@@ -1,18 +1,47 @@
 import { Router } from "express";
 
 import { authenticate } from "../../middleware/auth.middleware";
-import { requireAdmin } from "../../middleware/admin.middleware";
+import { requirePermission } from "../../middleware/rbac.middleware";
 import { tourController } from "./tour.controller";
 
 const router = Router();
 
-router.use(authenticate, requireAdmin);
+router.use(authenticate);
 
-router.post("/", tourController.create);
-router.get("/", tourController.list);
-router.get("/:id", tourController.getById);
-router.patch("/:id", tourController.update);
-router.patch("/:id/status", tourController.updateStatus);
-router.delete("/:id", tourController.archive);
+router.post(
+  "/",
+  requirePermission("tour:create"),
+  tourController.create
+);
+
+router.get(
+  "/",
+  requirePermission("tour:read"),
+  tourController.list
+);
+
+router.get(
+  "/:id",
+  requirePermission("tour:read"),
+  tourController.getById
+);
+
+router.patch(
+  "/:id",
+  requirePermission("tour:update"),
+  tourController.update
+);
+
+router.patch(
+  "/:id/status",
+  requirePermission("tour:update"),
+  tourController.updateStatus
+);
+
+router.delete(
+  "/:id",
+  requirePermission("tour:archive"),
+  tourController.archive
+);
 
 export default router;

@@ -1,7 +1,10 @@
 
 import { InquiryStatus } from "@prisma/client";
 
-import { inquiryRepository } from "./inquiry.repository";
+import {
+  inquiryRepository,
+  type InquiryAccess,
+} from "./inquiry.repository";
 
 import type {
   CreateInquiryInput,
@@ -37,19 +40,19 @@ export const inquiryService = {
 
     let guestItinerary:
       | {
-          templateId?: string | null;
+        templateId?: string | null;
+        name: string;
+        durationDays: number;
+        notes?: string | null;
+        stops: {
+          dayNumber: number;
+          sortOrder: number;
           name: string;
-          durationDays: number;
-          notes?: string | null;
-          stops: {
-            dayNumber: number;
-            sortOrder: number;
-            name: string;
-            description?: string | null;
-            location?: string | null;
-            durationMinutes?: number | null;
-          }[];
-        }
+          description?: string | null;
+          location?: string | null;
+          durationMinutes?: number | null;
+        }[];
+      }
       | undefined;
 
     const requestedItinerary = input.itinerary;
@@ -168,7 +171,7 @@ export const inquiryService = {
     );
   },
 
-  async list(query: ListInquiriesQuery) {
+  async list(query: ListInquiriesQuery, access: InquiryAccess) {
     const filters = {
       skip: (query.page - 1) * query.limit,
       take: query.limit,
@@ -177,11 +180,14 @@ export const inquiryService = {
     };
 
     const [items, total] = await Promise.all([
-      inquiryRepository.findMany(filters),
-      inquiryRepository.count({
-        status: filters.status,
-        search: filters.search,
-      }),
+      inquiryRepository.findMany(filters, access),
+      inquiryRepository.count(
+        {
+          status: filters.status,
+          search: filters.search,
+        },
+        access
+      ),
     ]);
 
     return {
@@ -195,8 +201,8 @@ export const inquiryService = {
     };
   },
 
-  async getById(id: string) {
-    const inquiry = await inquiryRepository.findById(id);
+  async getById(id: string, access: InquiryAccess) {
+    const inquiry = await inquiryRepository.findById(id, access);
 
     if (!inquiry) {
       throw new InquiryError("Inquiry not found", 404);
@@ -207,9 +213,10 @@ export const inquiryService = {
 
   async update(
     id: string,
-    input: UpdateInquiryInput
+    input: UpdateInquiryInput,
+    access: InquiryAccess
   ) {
-    const existing = await inquiryRepository.findById(id);
+    const existing = await inquiryRepository.findById(id, access);
 
     if (!existing) {
       throw new InquiryError("Inquiry not found", 404);
@@ -222,16 +229,26 @@ export const inquiryService = {
       );
     }
 
-    return inquiryRepository.update(id, {
-      ...(input.status !== undefined && {
-        status: input.status,
-      }),
-      ...(input.assignedOrganizationId !== undefined && {
-        assignedOrganizationId: input.assignedOrganizationId,
-      }),
-      ...(input.internalNotes !== undefined && {
-        internalNotes: input.internalNotes,
-      }),
-    });
+    const inquiry = await inquiryRepository.update(
+      id,
+      {
+        ...(input.status !== undefined && {
+          status: input.status,
+        }),
+        ...(input.assignedOrganizationId !== undefined && {
+          assignedOrganizationId: input.assignedOrganizationId,
+        }),
+        ...(input.internalNotes !== undefined && {
+          internalNotes: input.internalNotes,
+        }),
+      },
+      access
+    );
+
+    if (!inquiry) {
+      throw new InquiryError("Inquiry not found", 404);
+    }
+
+    return inquiry;
   },
 };
