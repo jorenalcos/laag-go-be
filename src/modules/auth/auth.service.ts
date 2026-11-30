@@ -20,6 +20,44 @@ export class AuthError extends Error {
   }
 }
 
+function mapUserWithRole(user: {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+  Role: {
+    code: string;
+    name: string;
+    dataScope: string;
+    RolePermission: {
+      Permission: {
+        code: string;
+      };
+    }[];
+  } | null;
+}) {
+  const { Role, ...safeUser } = user;
+
+  return {
+    ...safeUser,
+    role: Role
+      ? {
+          code: Role.code,
+          name: Role.name,
+          dataScope: Role.dataScope,
+        }
+      : null,
+    permissions: Role
+      ? Role.RolePermission.map(
+          (item) => item.Permission.code
+        )
+      : [],
+  };
+}
+
 export const authService = {
   async login(input: LoginInput) {
     const email = input.email.toLowerCase();
@@ -52,7 +90,29 @@ export const authService = {
       { expiresIn: "1d" }
     );
 
-    const { passwordHash: _passwordHash, ...safeUser } = user;
+    const safeUser = mapUserWithRole({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      status: user.status,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+      Role: user.Role
+        ? {
+            code: user.Role.code,
+            name: user.Role.name,
+            dataScope: user.Role.dataScope,
+            RolePermission: user.Role.RolePermission.map(
+              (item) => ({
+                Permission: {
+                  code: item.Permission.code,
+                },
+              })
+            ),
+          }
+        : null,
+    });
 
     return {
       user: safeUser,
@@ -69,6 +129,6 @@ export const authService = {
       throw new AuthError("User not found or inactive", 401);
     }
 
-    return user;
+    return mapUserWithRole(user);
   },
 };

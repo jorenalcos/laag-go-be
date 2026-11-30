@@ -1,16 +1,17 @@
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import jwt from "jsonwebtoken";
 
-const { mockFindById } = vi.hoisted(() => ({
+const { mockFindById, mockFindAuthContextById } = vi.hoisted(() => ({
   mockFindById: vi.fn(),
+  mockFindAuthContextById: vi.fn(),
 }));
 
 vi.mock("../../src/modules/auth/auth.repository", () => ({
   authRepository: {
     findByEmail: vi.fn(),
     findById: mockFindById,
+    findAuthContextById: mockFindAuthContextById,
   },
 }));
 
@@ -27,15 +28,47 @@ describe("GET /api/v1/auth/me", () => {
     status: "ACTIVE",
     createdAt: new Date(),
     updatedAt: new Date(),
+    Role: {
+      code: "ADMIN",
+      name: "Administrator",
+      dataScope: "ALL",
+      RolePermission: [
+        {
+          Permission: {
+            code: "tour:create",
+          },
+        },
+        {
+          Permission: {
+            code: "tour:read",
+          },
+        },
+      ],
+    },
   };
 
-  const createToken = (payload = {
-    sub: user.id,
+  const authContext = {
+    id: user.id,
     email: user.email,
-  }) => jwt.sign(payload, JWT_SECRET, { expiresIn: "1h" });
+    status: "ACTIVE",
+    Role: {
+      code: "ADMIN",
+      dataScope: "ALL",
+      RolePermission: user.Role.RolePermission,
+    },
+  };
+
+  const createToken = (
+    payload = {
+      sub: user.id,
+      email: user.email,
+    }
+  ) => jwt.sign(payload, JWT_SECRET, { expiresIn: "1h" });
 
   beforeEach(() => {
     vi.clearAllMocks();
+
+    mockFindAuthContextById.mockResolvedValue(authContext);
     mockFindById.mockResolvedValue(user);
   });
 
@@ -47,6 +80,8 @@ describe("GET /api/v1/auth/me", () => {
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
     expect(response.body.data.user.email).toBe(user.email);
+
+    expect(mockFindAuthContextById).toHaveBeenCalledWith(user.id);
     expect(mockFindById).toHaveBeenCalledWith(user.id);
   });
 
@@ -70,7 +105,7 @@ describe("GET /api/v1/auth/me", () => {
     const expiredToken = jwt.sign(
       { sub: user.id, email: user.email },
       JWT_SECRET,
-      { expiresIn: -1 },
+      { expiresIn: -1 }
     );
 
     const response = await request(app)
@@ -84,7 +119,7 @@ describe("GET /api/v1/auth/me", () => {
   it("should reject a token with an invalid payload", async () => {
     const invalidToken = jwt.sign(
       { sub: 123, email: user.email },
-      JWT_SECRET,
+      JWT_SECRET
     );
 
     const response = await request(app)
@@ -96,7 +131,7 @@ describe("GET /api/v1/auth/me", () => {
   });
 
   it("should reject an unknown user", async () => {
-    mockFindById.mockResolvedValue(null);
+    mockFindAuthContextById.mockResolvedValue(null);
 
     const response = await request(app)
       .get("/api/v1/auth/me")
@@ -104,11 +139,12 @@ describe("GET /api/v1/auth/me", () => {
 
     expect(response.status).toBe(401);
     expect(response.body.success).toBe(false);
+    expect(mockFindById).not.toHaveBeenCalled();
   });
 
   it("should reject an inactive user", async () => {
-    mockFindById.mockResolvedValue({
-      ...user,
+    mockFindAuthContextById.mockResolvedValue({
+      ...authContext,
       status: "INACTIVE",
     });
 
@@ -118,5 +154,6 @@ describe("GET /api/v1/auth/me", () => {
 
     expect(response.status).toBe(401);
     expect(response.body.success).toBe(false);
+    expect(mockFindById).not.toHaveBeenCalled();
   });
 });
