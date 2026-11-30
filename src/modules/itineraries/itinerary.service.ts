@@ -56,17 +56,33 @@ async function getItinerary(id: string, organizationId: string) {
 
 function validateStopDays(
   stops: { dayNumber: number }[],
-  durationDays: number
+  durationDays: number,
+  requireExactDuration = false,
 ) {
+  if (stops.length === 0) {
+    return;
+  }
+
   const invalidStop = stops.find(
-    (stop) => stop.dayNumber > durationDays
+    (stop) => stop.dayNumber < 1 || stop.dayNumber > durationDays,
   );
 
   if (invalidStop) {
     throw new ItineraryError(
-      `Stop day cannot exceed itinerary duration of ${durationDays} days`,
-      400
+      `Stop day must be between 1 and ${durationDays}`,
+      400,
     );
+  }
+
+  if (requireExactDuration) {
+    const maxDay = Math.max(...stops.map((stop) => stop.dayNumber));
+
+    if (maxDay !== durationDays) {
+      throw new ItineraryError(
+        `Itinerary duration (${durationDays} days) must match its last scheduled day (${maxDay} days).`,
+        400,
+      );
+    }
   }
 }
 
@@ -212,13 +228,18 @@ export const itineraryService = {
       );
     }
 
-    if (
-      status === ItineraryStatus.PUBLISHED &&
-      existing.ItineraryTemplateStop.length === 0
-    ) {
-      throw new ItineraryError(
-        "An itinerary must have at least one stop before publishing",
-        400
+    if (status === ItineraryStatus.PUBLISHED) {
+      if (existing.ItineraryTemplateStop.length === 0) {
+        throw new ItineraryError(
+          "An itinerary must have at least one stop before publishing",
+          400,
+        );
+      }
+
+      validateStopDays(
+        existing.ItineraryTemplateStop,
+        existing.durationDays,
+        true,
       );
     }
 

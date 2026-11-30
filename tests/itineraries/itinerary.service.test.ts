@@ -162,7 +162,7 @@ describe("Itinerary Service", () => {
 
       await expect(
         itineraryService.create(invalidInput),
-      ).rejects.toThrow("Stop day cannot exceed itinerary duration of 3 days");
+      ).rejects.toThrow("Stop day must be between 1 and 3");
 
       expect(mocks.create).not.toHaveBeenCalled();
     });
@@ -288,7 +288,7 @@ describe("Itinerary Service", () => {
         itineraryService.update("itinerary-001", {
           durationDays: 2,
         }),
-      ).rejects.toThrow("Stop day cannot exceed itinerary duration of 2 days");
+      ).rejects.toThrow("Stop day must be between 1 and 2");
 
       expect(mocks.update).not.toHaveBeenCalled();
     });
@@ -296,6 +296,20 @@ describe("Itinerary Service", () => {
 
   describe("updateStatus", () => {
     it("should publish an itinerary with at least one stop", async () => {
+      mocks.findById.mockResolvedValue({
+        ...itinerary,
+        ItineraryTemplateStop: [
+          stop,
+          {
+            ...stop,
+            id: "stop-003",
+            dayNumber: 3,
+            sortOrder: 1,
+            name: "Moalboal Coastal Activities",
+          },
+        ],
+      });
+
       await itineraryService.updateStatus(
         "itinerary-001",
         ItineraryStatus.PUBLISHED,
@@ -400,7 +414,7 @@ describe("Itinerary Service", () => {
           sortOrder: 1,
           name: "Osmeña Peak",
         }),
-      ).rejects.toThrow("Stop day cannot exceed itinerary duration of 3 days");
+      ).rejects.toThrow("Stop day must be between 1 and 3");
 
       expect(mocks.addStop).not.toHaveBeenCalled();
     });

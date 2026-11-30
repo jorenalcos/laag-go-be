@@ -200,12 +200,18 @@ export const tourRepository = {
     });
   },
 
-  findItineraryTemplate(id: string, organizationId: string) {
+  async findItineraryTemplate(
+    templateId: string,
+    organizationId: string,
+  ) {
     return prisma.itineraryTemplate.findFirst({
       where: {
-        id,
+        id: templateId,
         organizationId,
       },
+      include: {
+        ItineraryTemplateStop: true,
+      },
     });
-  },
+  }
 };

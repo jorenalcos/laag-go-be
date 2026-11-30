@@ -423,6 +423,9 @@ describe("Tour Repository", () => {
           id: "template-001",
           organizationId: "org-001",
         },
+        include: {
+          ItineraryTemplateStop: true,
+        },
       });
 
       expect(result).toEqual(template);

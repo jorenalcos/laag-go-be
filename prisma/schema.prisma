@@ -282,11 +282,56 @@ model User {
   passwordHash                         String
   phone                                String?
   status                               UserStatus           @default(ACTIVE)
+  // Nullable during rollout so existing users remain valid until roles are assigned.
+  roleId                               String?
   createdAt                            DateTime             @default(now())
   updatedAt                            DateTime
+  Role                                 Role?                @relation(fields: [roleId], references: [id], onDelete: SetNull)
   Inquiry_Inquiry_assignedUserIdToUser Inquiry[]            @relation("Inquiry_assignedUserIdToUser")
   Inquiry_Inquiry_customerIdToUser     Inquiry[]            @relation("Inquiry_customerIdToUser")
   OrganizationMember                   OrganizationMember[]
+
+  @@index([roleId])
+  @@index([status])
+}
+
+// System-level RBAC. Keep this separate from OrganizationMember.role,
+// which represents membership within a specific organization.
+model Role {
+  id             String           @id
+  code           String           @unique // ADMIN, MANAGER, OPERATOR
+  name           String
+  description    String?
+  dataScope      DataScope        @default(ASSIGNED)
+  isSystem       Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime
+  User           User[]
+  RolePermission RolePermission[]
+
+  @@index([dataScope])
+}
+
+model Permission {
+  id             String           @id
+  code           String           @unique // e.g. tour:create, inquiry:update
+  name           String
+  description    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime
+  RolePermission RolePermission[]
+}
+
+model RolePermission {
+  id           String     @id
+  roleId       String
+  permissionId String
+  createdAt    DateTime   @default(now())
+  Role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  Permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
 }
 
 enum BookingStatus {
@@ -375,4 +420,10 @@ enum UserStatus {
   ACTIVE
   INACTIVE
   SUSPENDED
+}
+
+// Defines the record visibility boundary used by authorization services.
+enum DataScope {
+  ALL
+  ASSIGNED
 }

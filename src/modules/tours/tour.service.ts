@@ -97,7 +97,8 @@ function validatePricing(
 
 async function validateItinerary(
   templateId: string | null | undefined,
-  organizationId: string
+  organizationId: string,
+  durationDays: number,
 ) {
   if (templateId === undefined || templateId === null) {
     return;
@@ -105,13 +106,27 @@ async function validateItinerary(
 
   const template = await tourRepository.findItineraryTemplate(
     templateId,
-    organizationId
+    organizationId,
   );
 
   if (!template) {
     throw new TourError(
       "The selected itinerary template does not exist",
-      404
+      404,
+    );
+  }
+
+  const maxDay = Math.max(
+    0,
+    ...template.ItineraryTemplateStop.map(
+      (stop) => stop.dayNumber,
+    ),
+  );
+
+  if (maxDay !== durationDays) {
+    throw new TourError(
+      `Tour duration (${durationDays} days) must match the itinerary duration (${maxDay} days).`,
+      400,
     );
   }
 }
@@ -124,7 +139,8 @@ export const tourService = {
 
     await validateItinerary(
       input.defaultItineraryTemplateId,
-      organization.id
+      organization.id,
+      input.durationDays,
     );
 
     const slug = await generateUniqueSlug(
@@ -213,11 +229,21 @@ export const tourService = {
         ? input.basePrice
         : existing.basePrice?.toNumber() ?? null;
 
+    // Resolve the final values before validation
+    const durationDays =
+      input.durationDays ?? existing.durationDays;
+
+    const itineraryTemplateId =
+      input.defaultItineraryTemplateId !== undefined
+        ? input.defaultItineraryTemplateId
+        : existing.defaultItineraryTemplateId;
+
     validatePricing(priceBasis, basePrice);
 
     await validateItinerary(
-      input.defaultItineraryTemplateId,
-      organization.id
+      itineraryTemplateId,
+      organization.id,
+      durationDays,
     );
 
     const slug =
