@@ -100,7 +100,7 @@ model GuestItineraryStop {
 }
 
 model Inquiry {
-  id                                String          @id
+  id                                String              @id
   customerId                        String?
   assignedOrganizationId            String?
   assignedUserId                    String?
@@ -109,22 +109,23 @@ model Inquiry {
   guestPhone                        String?
   startDate                         DateTime?
   endDate                           DateTime?
-  guestCount                        Int             @default(1)
+  guestCount                        Int                 @default(1)
   pickupLocation                    String?
   specialRequests                   String?
   internalNotes                     String?
-  status                            InquiryStatus   @default(NEW)
-  createdAt                         DateTime        @default(now())
+  status                            InquiryStatus       @default(NEW)
+  createdAt                         DateTime            @default(now())
   updatedAt                         DateTime
   tourId                            String?
   Booking                           Booking?
   GuestItinerary                    GuestItinerary?
-  Organization                      Organization?   @relation(fields: [assignedOrganizationId], references: [id], onDelete: Restrict)
-  User_Inquiry_assignedUserIdToUser User?           @relation("Inquiry_assignedUserIdToUser", fields: [assignedUserId], references: [id])
-  User_Inquiry_customerIdToUser     User?           @relation("Inquiry_customerIdToUser", fields: [customerId], references: [id])
-  Tour                              Tour?           @relation(fields: [tourId], references: [id])
+  Organization                      Organization?       @relation(fields: [assignedOrganizationId], references: [id], onDelete: Restrict)
+  User_Inquiry_assignedUserIdToUser User?               @relation("Inquiry_assignedUserIdToUser", fields: [assignedUserId], references: [id])
+  User_Inquiry_customerIdToUser     User?               @relation("Inquiry_customerIdToUser", fields: [customerId], references: [id])
+  Tour                              Tour?               @relation(fields: [tourId], references: [id])
   ProviderQuote                     ProviderQuote[]
   Quotation                         Quotation[]
+  InquiryAssignment                 InquiryAssignment[]
 
   @@index([assignedOrganizationId, status])
   @@index([assignedUserId, status])
@@ -276,6 +277,22 @@ model Tour {
   @@index([status, title])
 }
 
+model InquiryAssignment {
+  id             String   @id
+  inquiryId      String
+  assignedUserId String
+  assignedById   String
+  assignedAt     DateTime @default(now())
+
+  Inquiry      Inquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  AssignedUser User    @relation("InquiryAssignmentAssignee", fields: [assignedUserId], references: [id], onDelete: Restrict)
+  AssignedBy   User    @relation("InquiryAssignmentActor", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@index([inquiryId, assignedAt])
+  @@index([assignedUserId])
+  @@index([assignedById])
+}
+
 model User {
   id                                   String               @id
   name                                 String
@@ -291,6 +308,8 @@ model User {
   Inquiry_Inquiry_assignedUserIdToUser Inquiry[]            @relation("Inquiry_assignedUserIdToUser")
   Inquiry_Inquiry_customerIdToUser     Inquiry[]            @relation("Inquiry_customerIdToUser")
   OrganizationMember                   OrganizationMember[]
+  InquiryAssignmentsReceived           InquiryAssignment[]  @relation("InquiryAssignmentAssignee")
+  InquiryAssignmentsMade               InquiryAssignment[]  @relation("InquiryAssignmentActor")
 
   @@index([roleId])
   @@index([status])

@@ -262,9 +262,11 @@ describe("Inquiry Service - Access Scope", () => {
 
   describe("assign", () => {
     it("should assign an inquiry to an active Operator", async () => {
-      const result = await inquiryService.assign("inquiry-001", {
-        assignedUserId: "operator-002",
-      });
+      const result = await inquiryService.assign(
+        "inquiry-001",
+        { assignedUserId: "operator-002" },
+        "manager-001",
+      );
 
       expect(mocks.findById).toHaveBeenCalledWith("inquiry-001", {
         userId: "",
@@ -278,6 +280,7 @@ describe("Inquiry Service - Access Scope", () => {
       expect(mocks.assignUser).toHaveBeenCalledWith(
         "inquiry-001",
         "operator-002",
+        "manager-001",
       );
 
       expect(result.assignedUserId).toBe("operator-002");
@@ -287,9 +290,13 @@ describe("Inquiry Service - Access Scope", () => {
       mocks.findById.mockResolvedValue(null);
 
       await expect(
-        inquiryService.assign("missing-inquiry", {
-          assignedUserId: "operator-002",
-        }),
+        inquiryService.assign(
+          "missing-inquiry",
+          {
+            assignedUserId: "operator-002",
+          },
+          "admin-001",
+        )
       ).rejects.toMatchObject({
         name: "InquiryError",
         message: "Inquiry not found",
@@ -304,9 +311,13 @@ describe("Inquiry Service - Access Scope", () => {
       mocks.findActiveOperatorById.mockResolvedValue(null);
 
       await expect(
-        inquiryService.assign("inquiry-001", {
-          assignedUserId: "inactive-user",
-        }),
+        inquiryService.assign(
+          "inquiry-001",
+          {
+            assignedUserId: "inactive-user",
+          },
+          "admin-001",
+        )
       ).rejects.toMatchObject({
         name: "InquiryError",
         message: "Assigned user must be an active Operator",
@@ -320,9 +331,13 @@ describe("Inquiry Service - Access Scope", () => {
       mocks.assignUser.mockResolvedValue(null);
 
       await expect(
-        inquiryService.assign("inquiry-001", {
-          assignedUserId: "operator-002",
-        }),
+        inquiryService.assign(
+          "inquiry-001",
+          {
+            assignedUserId: "operator-002",
+          },
+          "admin-001",
+        )
       ).rejects.toMatchObject({
         name: "InquiryError",
         message: "Inquiry not found",

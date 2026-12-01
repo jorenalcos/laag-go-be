@@ -253,39 +253,72 @@ export const inquiryService = {
     return inquiry;
   },
 
-  async assign(
+  async getAssignmentHistory(
     inquiryId: string,
-    input: AssignInquiryInput
+    access: InquiryAccess,
+    query: {
+      page: number;
+      limit: number;
+    },
   ) {
-    // Confirm the inquiry exists.
     const inquiry = await inquiryRepository.findById(
       inquiryId,
-      {
-        userId: "",
-        dataScope: "ALL",
-      }
+      access,
     );
 
     if (!inquiry) {
       throw new InquiryError("Inquiry not found", 404);
     }
 
-    // Confirm the target user is an active Operator.
+    const { assignments, total } =
+      await inquiryRepository.findAssignmentHistory(
+        inquiryId,
+        {
+          skip: (query.page - 1) * query.limit,
+          take: query.limit,
+        },
+      );
+
+    return {
+      assignments,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+  },
+
+  async assign(
+    inquiryId: string,
+    input: AssignInquiryInput,
+    assignedById: string,
+  ) {
+    const inquiry = await inquiryRepository.findById(inquiryId, {
+      userId: "",
+      dataScope: "ALL",
+    });
+
+    if (!inquiry) {
+      throw new InquiryError("Inquiry not found", 404);
+    }
+
     const operator = await inquiryRepository.findActiveOperatorById(
-      input.assignedUserId
+      input.assignedUserId,
     );
 
     if (!operator) {
       throw new InquiryError(
         "Assigned user must be an active Operator",
-        400
+        400,
       );
     }
 
-    // Assign or reassign the inquiry.
     const updatedInquiry = await inquiryRepository.assignUser(
       inquiryId,
-      operator.id
+      operator.id,
+      assignedById,
     );
 
     if (!updatedInquiry) {
@@ -293,5 +326,5 @@ export const inquiryService = {
     }
 
     return updatedInquiry;
-  },
+  }
 };

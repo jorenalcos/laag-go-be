@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   findActiveOperatorById: vi.fn(),
   assignUser: vi.fn(),
+  findAssignmentHistory: vi.fn(),
 }));
 
 vi.mock("../../src/modules/auth/auth.repository", () => ({
@@ -32,6 +33,7 @@ vi.mock("../../src/modules/inquiries/inquiry.repository", () => ({
     createWithItinerary: vi.fn(),
     findActiveOperatorById: mocks.findActiveOperatorById,
     assignUser: mocks.assignUser,
+    findAssignmentHistory: mocks.findAssignmentHistory,
   },
 }));
 
@@ -139,15 +141,36 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
       name: "Test Operator",
       email: "operator2@laaggo.com",
       status: "ACTIVE",
-      Role: {
-        code: "OPERATOR",
-      },
+      Role: { code: "OPERATOR" },
     });
 
-    mocks.assignUser.mockResolvedValue({
-      ...inquiry,
-      assignedUserId: "operator-002",
-    });
+    mocks.assignUser.mockImplementation(
+      async (inquiryId: string, userId: string, assignedById: string) => ({
+        ...inquiry,
+        id: inquiryId,
+        assignedUserId: userId,
+      }),
+    );
+
+    mocks.findAssignmentHistory.mockResolvedValue([
+      {
+        id: "assignment-001",
+        inquiryId: inquiry.id,
+        assignedUserId: "operator-002",
+        assignedById: manager.id,
+        assignedAt: new Date("2026-12-01T10:00:00.000Z"),
+        AssignedUser: {
+          id: "operator-002",
+          name: "Test Operator",
+          email: "operator2@laaggo.com",
+        },
+        AssignedBy: {
+          id: manager.id,
+          name: "Test Manager",
+          email: manager.email,
+        },
+      },
+    ]);
   });
 
   describe("GET /inquiries", () => {
@@ -404,6 +427,7 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
       expect(mocks.assignUser).toHaveBeenCalledWith(
         "inquiry-001",
         "operator-002",
+        admin.id,
       );
     });
 
@@ -483,6 +507,58 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
       expect(mocks.assignUser).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("GET /inquiries/:id/assignments", () => {
+    it("should allow Admin to view assignment history", async () => {
+      const response = await request(app)
+        .get("/inquiries/inquiry-001/assignments")
+        .set("Authorization", `Bearer ${createToken(admin)}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(mocks.findAssignmentHistory).toHaveBeenCalledWith(
+        "inquiry-001",
+        {
+          skip: 0,
+          take: 20,
+        },
+      );
+    });
+
+    it("should allow Manager to view assignment history", async () => {
+      const response = await request(app)
+        .get("/inquiries/inquiry-001/assignments")
+        .set("Authorization", `Bearer ${createToken(manager)}`);
+
+      expect(response.status).toBe(200);
+    });
+
+    it("should allow Operator to view assigned inquiry history", async () => {
+      const response = await request(app)
+        .get("/inquiries/inquiry-001/assignments")
+        .set("Authorization", `Bearer ${createToken(operator)}`);
+
+      expect(response.status).toBe(200);
+    });
+
+    it("should reject Operator viewing another user's history", async () => {
+      mocks.findById.mockResolvedValue(null);
+
+      const response = await request(app)
+        .get("/inquiries/inquiry-002/assignments")
+        .set("Authorization", `Bearer ${createToken(operator)}`);
+
+      expect(response.status).toBe(404);
+      expect(mocks.findAssignmentHistory).not.toHaveBeenCalled();
+    });
+
+    it("should reject unauthenticated requests", async () => {
+      const response = await request(app)
+        .get("/inquiries/inquiry-001/assignments");
+
+      expect(response.status).toBe(401);
     });
   });
 });

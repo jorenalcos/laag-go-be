@@ -283,26 +283,87 @@ export const inquiryRepository = {
     });
   },
 
-  async assignUser(inquiryId: string, userId: string) {
-    const result = await prisma.inquiry.updateMany({
-      where: {
-        id: inquiryId,
-      },
-      data: {
-        assignedUserId: userId,
-        updatedAt: new Date(),
-      },
-    });
 
-    if (result.count === 0) {
-      return null;
-    }
+  async assignUser(
+    inquiryId: string,
+    userId: string,
+    assignedById: string,
+  ) {
+    return prisma.$transaction(async (tx) => {
+      const result = await tx.inquiry.updateMany({
+        where: {
+          id: inquiryId,
+        },
+        data: {
+          assignedUserId: userId,
+          updatedAt: new Date(),
+        },
+      });
 
-    return prisma.inquiry.findUnique({
-      where: {
-        id: inquiryId,
-      },
-      include: inquiryInclude,
+      if (result.count === 0) {
+        return null;
+      }
+
+      await tx.inquiryAssignment.create({
+        data: {
+          id: randomUUID(),
+          inquiryId,
+          assignedUserId: userId,
+          assignedById,
+          assignedAt: new Date(),
+        },
+      });
+
+      return tx.inquiry.findUnique({
+        where: {
+          id: inquiryId,
+        },
+        include: inquiryInclude,
+      });
     });
+  },
+
+  async findAssignmentHistory(
+    inquiryId: string,
+    pagination: {
+      skip: number;
+      take: number;
+    },
+  ) {
+    const [assignments, total] = await prisma.$transaction([
+      prisma.inquiryAssignment.findMany({
+        where: { inquiryId },
+        include: {
+          AssignedUser: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+          AssignedBy: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+        },
+        orderBy: {
+          assignedAt: "desc",
+        },
+        skip: pagination.skip,
+        take: pagination.take,
+      }),
+
+      prisma.inquiryAssignment.count({
+        where: { inquiryId },
+      }),
+    ]);
+
+    return {
+      assignments,
+      total,
+    };
   },
 };

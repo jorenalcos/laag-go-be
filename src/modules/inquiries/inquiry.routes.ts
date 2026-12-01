@@ -37,3 +37,9 @@ inquiryRoutes.post(
   requirePermission("inquiry:assign"),
   inquiryController.assign
 );
+
+inquiryRoutes.get(
+  "/:id/assignments",
+  requirePermission("inquiry:read"),
+  inquiryController.getAssignmentHistory,
+);

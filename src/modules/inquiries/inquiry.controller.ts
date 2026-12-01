@@ -173,8 +173,15 @@ export const inquiryController = {
     }
   },
 
-  async assign(req: Request, res: Response, next: NextFunction) {
+  async assign(req: AuthRequest, res: Response, next: NextFunction) {
     try {
+      if (!req.user) {
+        return res.status(401).json({
+          success: false,
+          message: "Authentication required",
+        });
+      }
+
       const params = inquiryParamsSchema.safeParse(req.params);
       const body = assignInquirySchema.safeParse(req.body);
 
@@ -195,13 +202,77 @@ export const inquiryController = {
 
       const inquiry = await inquiryService.assign(
         params.data.id,
-        body.data
+        body.data,
+        req.user.id,
       );
 
       return res.status(200).json({
         success: true,
         message: "Inquiry assigned successfully",
         data: { inquiry },
+      });
+    } catch (error) {
+      return handleError(error, next, res);
+    }
+  },
+
+
+  async getAssignmentHistory(
+    req: AuthRequest,
+    res: Response,
+    next: NextFunction,
+  ) {
+    try {
+      // 1. Check authentication
+      if (!req.user) {
+        return res.status(401).json({
+          success: false,
+          message: "Authentication required",
+        });
+      }
+
+      // 2. Validate inquiry ID
+      const params = inquiryParamsSchema.safeParse(req.params);
+
+      if (!params.success) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid inquiry ID",
+          errors: params.error.flatten(),
+        });
+      }
+
+      // 3. Validate pagination query
+      const query = listInquiriesQuerySchema.safeParse(req.query);
+
+      if (!query.success) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid query parameters",
+          errors: query.error.flatten(),
+        });
+      }
+
+      // 4. Retrieve assignment history
+      const result = await inquiryService.getAssignmentHistory(
+        params.data.id,
+        {
+          userId: req.user.id,
+          dataScope: req.user.dataScope,
+        },
+        {
+          page: query.data.page,
+          limit: query.data.limit,
+        },
+      );
+
+      // 5. Return response
+      return res.status(200).json({
+        success: true,
+        data: {
+          assignments: result.assignments,
+          pagination: result.pagination,
+        },
       });
     } catch (error) {
       return handleError(error, next, res);

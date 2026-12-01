@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Request, Response, NextFunction } from "express";
+import type { Response, NextFunction } from "express";
+import type { AuthRequest } from "../../src/middleware/auth.middleware";
 
 const { mockAssign } = vi.hoisted(() => ({
   mockAssign: vi.fn(),
@@ -23,7 +24,7 @@ vi.mock("../../src/modules/inquiries/inquiry.service", async (importOriginal) =>
 import { inquiryController } from "../../src/modules/inquiries/inquiry.controller";
 
 describe("Inquiry Controller - Assignment", () => {
-  let req: Request;
+  let req: AuthRequest;
   let res: Response;
   let next: NextFunction;
 
@@ -36,7 +37,14 @@ describe("Inquiry Controller - Assignment", () => {
     req = {
       params: { id: "inquiry-1" },
       body: { assignedUserId: "operator-1" },
-    } as unknown as Request;
+      user: {
+        id: "manager-001",
+        email: "manager@laaggo.com",
+        role: "MANAGER",
+        dataScope: "ALL",
+        permissions: ["inquiry:assign"],
+      },
+    } as unknown as AuthRequest;
 
     statusMock = vi.fn().mockReturnThis();
     jsonMock = vi.fn();
@@ -59,9 +67,13 @@ describe("Inquiry Controller - Assignment", () => {
 
     await inquiryController.assign(req, res, next);
 
-    expect(mockAssign).toHaveBeenCalledWith("inquiry-1", {
-      assignedUserId: "operator-1",
-    });
+    expect(mockAssign).toHaveBeenCalledWith(
+      "inquiry-1",
+      {
+        assignedUserId: "operator-1",
+      },
+      "manager-001",
+    );
 
     expect(statusMock).toHaveBeenCalledWith(200);
 
