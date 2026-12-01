@@ -10,6 +10,7 @@ import type {
   CreateInquiryInput,
   ListInquiriesQuery,
   UpdateInquiryInput,
+  AssignInquiryInput,
 } from "./inquiry.validation";
 
 export class InquiryError extends Error {
@@ -250,5 +251,47 @@ export const inquiryService = {
     }
 
     return inquiry;
+  },
+
+  async assign(
+    inquiryId: string,
+    input: AssignInquiryInput
+  ) {
+    // Confirm the inquiry exists.
+    const inquiry = await inquiryRepository.findById(
+      inquiryId,
+      {
+        userId: "",
+        dataScope: "ALL",
+      }
+    );
+
+    if (!inquiry) {
+      throw new InquiryError("Inquiry not found", 404);
+    }
+
+    // Confirm the target user is an active Operator.
+    const operator = await inquiryRepository.findActiveOperatorById(
+      input.assignedUserId
+    );
+
+    if (!operator) {
+      throw new InquiryError(
+        "Assigned user must be an active Operator",
+        400
+      );
+    }
+
+    // Assign or reassign the inquiry.
+    const updatedInquiry = await inquiryRepository.assignUser(
+      inquiryId,
+      operator.id
+    );
+
+    if (!updatedInquiry) {
+      throw new InquiryError("Inquiry not found", 404);
+    }
+
+    return updatedInquiry;
   },
 };

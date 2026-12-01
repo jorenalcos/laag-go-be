@@ -9,6 +9,7 @@ import type { AuthRequest } from "../../middleware/auth.middleware";
 import {
   createInquirySchema,
   updateInquirySchema,
+  assignInquirySchema,
   listInquiriesQuerySchema,
   inquiryParamsSchema,
 } from "./inquiry.validation";
@@ -134,7 +135,7 @@ export const inquiryController = {
           message: "Authentication required",
         });
       }
-      
+
       const params = inquiryParamsSchema.safeParse(req.params);
       const body = updateInquirySchema.safeParse(req.body);
 
@@ -165,6 +166,41 @@ export const inquiryController = {
       return res.status(200).json({
         success: true,
         message: "Inquiry updated successfully",
+        data: { inquiry },
+      });
+    } catch (error) {
+      return handleError(error, next, res);
+    }
+  },
+
+  async assign(req: Request, res: Response, next: NextFunction) {
+    try {
+      const params = inquiryParamsSchema.safeParse(req.params);
+      const body = assignInquirySchema.safeParse(req.body);
+
+      if (!params.success || !body.success) {
+        return res.status(400).json({
+          success: false,
+          message: "Validation failed",
+          errors: {
+            params: params.success
+              ? undefined
+              : params.error.flatten(),
+            body: body.success
+              ? undefined
+              : body.error.flatten(),
+          },
+        });
+      }
+
+      const inquiry = await inquiryService.assign(
+        params.data.id,
+        body.data
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Inquiry assigned successfully",
         data: { inquiry },
       });
     } catch (error) {

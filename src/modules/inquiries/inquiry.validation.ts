@@ -140,6 +140,11 @@ export const inquiryParamsSchema = z.object({
   id: z.string().trim().min(1),
 });
 
+export const assignInquirySchema = z.object({
+  assignedUserId: z.string().trim().min(1),
+}).strict();
+
 export type CreateInquiryInput = z.infer<typeof createInquirySchema>;
 export type UpdateInquiryInput = z.infer<typeof updateInquirySchema>;
 export type ListInquiriesQuery = z.infer<typeof listInquiriesQuerySchema>;
+export type AssignInquiryInput = z.infer<typeof assignInquirySchema>;

@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   count: vi.fn(),
   findById: vi.fn(),
   update: vi.fn(),
+  findActiveOperatorById: vi.fn(),
+  assignUser: vi.fn(),
 }));
 
 vi.mock("../../src/modules/auth/auth.repository", () => ({
@@ -28,6 +30,8 @@ vi.mock("../../src/modules/inquiries/inquiry.repository", () => ({
     findPublishedTour: vi.fn(),
     findPublishedTemplate: vi.fn(),
     createWithItinerary: vi.fn(),
+    findActiveOperatorById: mocks.findActiveOperatorById,
+    assignUser: mocks.assignUser,
   },
 }));
 
@@ -46,7 +50,11 @@ const admin = {
   email: "admin@laaggo.com",
   role: "ADMIN",
   dataScope: "ALL" as const,
-  permissions: ["inquiry:read", "inquiry:update"],
+  permissions: [
+    "inquiry:read",
+    "inquiry:update",
+    "inquiry:assign",
+  ],
 };
 
 const manager = {
@@ -54,7 +62,11 @@ const manager = {
   email: "manager@laaggo.com",
   role: "MANAGER",
   dataScope: "ALL" as const,
-  permissions: ["inquiry:read", "inquiry:update"],
+  permissions: [
+    "inquiry:read",
+    "inquiry:update",
+    "inquiry:assign",
+  ],
 };
 
 const inquiry = {
@@ -120,6 +132,21 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
     mocks.update.mockResolvedValue({
       ...inquiry,
       internalNotes: "Updated by operator",
+    });
+
+    mocks.findActiveOperatorById.mockResolvedValue({
+      id: "operator-002",
+      name: "Test Operator",
+      email: "operator2@laaggo.com",
+      status: "ACTIVE",
+      Role: {
+        code: "OPERATOR",
+      },
+    });
+
+    mocks.assignUser.mockResolvedValue({
+      ...inquiry,
+      assignedUserId: "operator-002",
     });
   });
 
@@ -354,6 +381,108 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
 
       expect(response.status).toBe(403);
       expect(mocks.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("POST /inquiries/:id/assign", () => {
+    it("should allow Admin to assign an inquiry", async () => {
+      const response = await request(app)
+        .post("/inquiries/inquiry-001/assign")
+        .set("Authorization", `Bearer ${createToken(admin)}`)
+        .send({
+          assignedUserId: "operator-002",
+        });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.message).toBe("Inquiry assigned successfully");
+
+      expect(mocks.findActiveOperatorById).toHaveBeenCalledWith(
+        "operator-002",
+      );
+
+      expect(mocks.assignUser).toHaveBeenCalledWith(
+        "inquiry-001",
+        "operator-002",
+      );
+    });
+
+    it("should allow Manager to assign an inquiry", async () => {
+      const response = await request(app)
+        .post("/inquiries/inquiry-001/assign")
+        .set("Authorization", `Bearer ${createToken(manager)}`)
+        .send({
+          assignedUserId: "operator-002",
+        });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+    });
+
+    it("should reject Operator assignment with 403", async () => {
+      const response = await request(app)
+        .post("/inquiries/inquiry-001/assign")
+        .set("Authorization", `Bearer ${createToken(operator)}`)
+        .send({
+          assignedUserId: "operator-002",
+        });
+
+      expect(response.status).toBe(403);
+      expect(mocks.assignUser).not.toHaveBeenCalled();
+    });
+
+    it("should reject unauthenticated assignment with 401", async () => {
+      const response = await request(app)
+        .post("/inquiries/inquiry-001/assign")
+        .send({
+          assignedUserId: "operator-002",
+        });
+
+      expect(response.status).toBe(401);
+      expect(mocks.assignUser).not.toHaveBeenCalled();
+    });
+
+    it("should reject invalid assignment payload with 400", async () => {
+      const response = await request(app)
+        .post("/inquiries/inquiry-001/assign")
+        .set("Authorization", `Bearer ${createToken(admin)}`)
+        .send({
+          assignedUserId: "",
+        });
+
+      expect(response.status).toBe(400);
+      expect(response.body.success).toBe(false);
+      expect(mocks.assignUser).not.toHaveBeenCalled();
+    });
+
+    it("should return 404 when the inquiry does not exist", async () => {
+      mocks.findById.mockResolvedValue(null);
+
+      const response = await request(app)
+        .post("/inquiries/missing-inquiry/assign")
+        .set("Authorization", `Bearer ${createToken(admin)}`)
+        .send({
+          assignedUserId: "operator-002",
+        });
+
+      expect(response.status).toBe(404);
+      expect(response.body.success).toBe(false);
+      expect(mocks.assignUser).not.toHaveBeenCalled();
+    });
+
+    it("should reject assignment to an inactive or non-Operator user", async () => {
+      mocks.findActiveOperatorById.mockResolvedValue(null);
+
+      const response = await request(app)
+        .post("/inquiries/inquiry-001/assign")
+        .set("Authorization", `Bearer ${createToken(admin)}`)
+        .send({
+          assignedUserId: "invalid-user",
+        });
+
+      expect(response.status).toBe(400);
+      expect(response.body.success).toBe(false);
+      expect(mocks.assignUser).not.toHaveBeenCalled();
     });
   });
 });

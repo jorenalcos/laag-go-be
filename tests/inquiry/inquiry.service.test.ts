@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   findMany: vi.fn(),
   count: vi.fn(),
   update: vi.fn(),
+  findActiveOperatorById: vi.fn(),
+  assignUser: vi.fn(),
 }));
 
 vi.mock("../../src/modules/inquiries/inquiry.repository", () => ({
@@ -15,6 +17,8 @@ vi.mock("../../src/modules/inquiries/inquiry.repository", () => ({
     findMany: mocks.findMany,
     count: mocks.count,
     update: mocks.update,
+    findActiveOperatorById: mocks.findActiveOperatorById,
+    assignUser: mocks.assignUser,
   },
 }));
 
@@ -51,6 +55,19 @@ describe("Inquiry Service - Access Scope", () => {
     mocks.update.mockResolvedValue({
       ...inquiry,
       internalNotes: "Updated notes",
+    });
+
+    mocks.findActiveOperatorById.mockResolvedValue({
+      id: "operator-002",
+      name: "Test Operator",
+      email: "operator@example.com",
+      status: "ACTIVE",
+      Role: { code: "OPERATOR" },
+    });
+
+    mocks.assignUser.mockResolvedValue({
+      ...inquiry,
+      assignedUserId: "operator-002",
     });
   });
 
@@ -240,6 +257,77 @@ describe("Inquiry Service - Access Scope", () => {
         },
         adminAccess,
       );
+    });
+  });
+
+  describe("assign", () => {
+    it("should assign an inquiry to an active Operator", async () => {
+      const result = await inquiryService.assign("inquiry-001", {
+        assignedUserId: "operator-002",
+      });
+
+      expect(mocks.findById).toHaveBeenCalledWith("inquiry-001", {
+        userId: "",
+        dataScope: "ALL",
+      });
+
+      expect(mocks.findActiveOperatorById).toHaveBeenCalledWith(
+        "operator-002",
+      );
+
+      expect(mocks.assignUser).toHaveBeenCalledWith(
+        "inquiry-001",
+        "operator-002",
+      );
+
+      expect(result.assignedUserId).toBe("operator-002");
+    });
+
+    it("should reject assignment when the inquiry does not exist", async () => {
+      mocks.findById.mockResolvedValue(null);
+
+      await expect(
+        inquiryService.assign("missing-inquiry", {
+          assignedUserId: "operator-002",
+        }),
+      ).rejects.toMatchObject({
+        name: "InquiryError",
+        message: "Inquiry not found",
+        statusCode: 404,
+      });
+
+      expect(mocks.findActiveOperatorById).not.toHaveBeenCalled();
+      expect(mocks.assignUser).not.toHaveBeenCalled();
+    });
+
+    it("should reject assignment to an inactive or invalid Operator", async () => {
+      mocks.findActiveOperatorById.mockResolvedValue(null);
+
+      await expect(
+        inquiryService.assign("inquiry-001", {
+          assignedUserId: "inactive-user",
+        }),
+      ).rejects.toMatchObject({
+        name: "InquiryError",
+        message: "Assigned user must be an active Operator",
+        statusCode: 400,
+      });
+
+      expect(mocks.assignUser).not.toHaveBeenCalled();
+    });
+
+    it("should reject assignment if the repository cannot update the inquiry", async () => {
+      mocks.assignUser.mockResolvedValue(null);
+
+      await expect(
+        inquiryService.assign("inquiry-001", {
+          assignedUserId: "operator-002",
+        }),
+      ).rejects.toMatchObject({
+        name: "InquiryError",
+        message: "Inquiry not found",
+        statusCode: 404,
+      });
     });
   });
 });

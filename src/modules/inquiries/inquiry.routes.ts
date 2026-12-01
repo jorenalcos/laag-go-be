@@ -31,3 +31,9 @@ inquiryRoutes.patch(
   requirePermission("inquiry:update"),
   inquiryController.update
 );
+
+inquiryRoutes.post(
+  "/:id/assign",
+  requirePermission("inquiry:assign"),
+  inquiryController.assign
+);

@@ -257,4 +257,52 @@ export const inquiryRepository = {
       include: inquiryInclude,
     });
   },
+
+  findActiveOperatorById(userId: string) {
+    return prisma.user.findFirst({
+      where: {
+        id: userId,
+        status: "ACTIVE",
+        Role: {
+          is: {
+            code: "OPERATOR",
+          },
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        status: true,
+        Role: {
+          select: {
+            code: true,
+          },
+        },
+      },
+    });
+  },
+
+  async assignUser(inquiryId: string, userId: string) {
+    const result = await prisma.inquiry.updateMany({
+      where: {
+        id: inquiryId,
+      },
+      data: {
+        assignedUserId: userId,
+        updatedAt: new Date(),
+      },
+    });
+
+    if (result.count === 0) {
+      return null;
+    }
+
+    return prisma.inquiry.findUnique({
+      where: {
+        id: inquiryId,
+      },
+      include: inquiryInclude,
+    });
+  },
 };
