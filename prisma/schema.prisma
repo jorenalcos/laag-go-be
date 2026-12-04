@@ -16,6 +16,7 @@ model Booking {
   currency              String                  @default("PHP")
   agreedTotal           Decimal                 @db.Decimal(12, 2)
   providerCost          Decimal                 @db.Decimal(12, 2)
+  requiredDeposit       Decimal?                @db.Decimal(12, 2)
   commissionMethod      CommissionMethod?
   commissionRate        Decimal?                @db.Decimal(8, 4)
   commissionAmount      Decimal?                @db.Decimal(12, 2)
@@ -29,9 +30,17 @@ model Booking {
   Organization          Organization            @relation(fields: [organizationId], references: [id])
   Quotation             Quotation               @relation(fields: [quotationId], references: [id])
   CommissionLedgerEntry CommissionLedgerEntry[]
+  Payment               Payment[]
+  BookingHistory        BookingHistory[]
+  BookingAssignment     BookingAssignment[]
+
+  assignedUserId String?
+
+  AssignedUser User? @relation("Booking_assignedUser", fields: [assignedUserId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, status])
   @@index([status, createdAt])
+  @@index([assignedUserId, status])
 }
 
 model CommissionAgreement {
@@ -310,6 +319,11 @@ model User {
   OrganizationMember                   OrganizationMember[]
   InquiryAssignmentsReceived           InquiryAssignment[]  @relation("InquiryAssignmentAssignee")
   InquiryAssignmentsMade               InquiryAssignment[]  @relation("InquiryAssignmentActor")
+  PaymentsRecorded                     Payment[]            @relation("PaymentRecordedBy")
+  BookingHistoryMade                   BookingHistory[]     @relation("BookingHistoryActor")
+  BookingsAssigned                     Booking[]            @relation("Booking_assignedUser")
+  BookingAssignmentsReceived           BookingAssignment[]  @relation("BookingAssignmentAssignee")
+  BookingAssignmentsMade               BookingAssignment[]  @relation("BookingAssignmentActor")
 
   @@index([roleId])
   @@index([status])
@@ -352,6 +366,72 @@ model RolePermission {
 
   @@unique([roleId, permissionId])
   @@index([permissionId])
+}
+
+model BookingHistory {
+  id             String         @id
+  bookingId      String
+  previousStatus BookingStatus?
+  newStatus      BookingStatus
+  changedById    String
+  notes          String?
+  createdAt      DateTime       @default(now())
+
+  Booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  ChangedBy User    @relation("BookingHistoryActor", fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, createdAt])
+  @@index([changedById])
+}
+
+model BookingAssignment {
+  id             String   @id
+  bookingId      String
+  assignedUserId String
+  assignedById   String
+  assignedAt     DateTime @default(now())
+
+  Booking      Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  AssignedUser User    @relation("BookingAssignmentAssignee", fields: [assignedUserId], references: [id], onDelete: Restrict)
+  AssignedBy   User    @relation("BookingAssignmentActor", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, assignedAt])
+  @@index([assignedUserId])
+  @@index([assignedById])
+}
+
+model Payment {
+  id           String        @id
+  bookingId    String
+  amount       Decimal       @db.Decimal(12, 2)
+  currency     String        @default("PHP")
+  method       PaymentMethod
+  status       PaymentStatus @default(RECORDED)
+  referenceNo  String?
+  notes        String?
+  paidAt       DateTime
+  recordedById String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime
+
+  Booking    Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  RecordedBy User    @relation("PaymentRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, status])
+  @@index([recordedById])
+  @@index([paidAt])
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  GCASH
+  OTHER
+}
+
+enum PaymentStatus {
+  RECORDED
+  VOIDED
 }
 
 enum BookingStatus {

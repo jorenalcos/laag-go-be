@@ -48,7 +48,13 @@ const permissions = [
   ["booking:create", "Create Bookings"],
   ["booking:read", "View Bookings"],
   ["booking:update", "Update Bookings"],
+  ["booking:assign", "Assign Bookings"],
   ["booking:delete", "Delete Bookings"],
+
+  // Booking Payments
+  ["booking:payment:read", "View Booking Payments"],
+  ["booking:payment:record", "Record Booking Payments"],
+  ["booking:payment:void", "Void Booking Payments"],
 
   // Guest Itineraries
   ["guest_itinerary:create", "Create Guest Itineraries"],
@@ -107,7 +113,6 @@ const OPERATOR_PERMISSIONS = [
   "quotation:update",
 
   "booking:read",
-  "booking:update",
 
   "guest_itinerary:create",
   "guest_itinerary:read",
@@ -189,6 +194,32 @@ async function seedRoles(permissionMap) {
 
     roleMap.set(role.code, role);
 
+    const desiredPermissions = new Set(rolePermissions);
+
+    const existingRolePermissions = await prisma.rolePermission.findMany({
+      where: { roleId: role.id },
+      include: {
+        Permission: {
+          select: { code: true },
+        },
+      },
+    });
+
+    const stalePermissionIds = existingRolePermissions
+      .filter(
+        (item) => !desiredPermissions.has(item.Permission.code)
+      )
+      .map((item) => item.permissionId);
+
+    if (stalePermissionIds.length > 0) {
+      await prisma.rolePermission.deleteMany({
+        where: {
+          roleId: role.id,
+          permissionId: { in: stalePermissionIds },
+        },
+      });
+    }
+
     for (const permissionCode of rolePermissions) {
       const permission = permissionMap.get(permissionCode);
 
@@ -269,9 +300,7 @@ async function seedAdmin(role, organization) {
     where: { email },
   });
 
-  const passwordHash = existingAdmin
-    ? undefined
-    : await bcrypt.hash(password, 12);
+  const passwordHash = await bcrypt.hash(password, 12);
 
   const admin = await prisma.user.upsert({
     where: { email },
