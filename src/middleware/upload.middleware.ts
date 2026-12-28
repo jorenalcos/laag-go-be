@@ -17,9 +17,9 @@ export const upload = multer({
   },
   fileFilter: (_req, file, callback) => {
     if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
-      return callback(
-        new Error("Only JPEG, PNG, and WebP images are allowed."),
-      );
+      const error = new Error("Only JPEG, PNG, and WebP images are allowed.") as Error & { statusCode: number };
+      error.statusCode = 400;
+      return callback(error);
     }
 
     callback(null, true);

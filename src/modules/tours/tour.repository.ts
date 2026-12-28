@@ -2,6 +2,13 @@
 import { Prisma, PriceBasis, TourStatus } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 
+const tourMediaInclude = {
+  TourMedia: {
+    include: { MediaAsset: true },
+    orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }],
+  },
+};
+
 export const tourRepository = {
   findOrganizationBySlug(slug: string) {
     return prisma.organization.findUnique({
@@ -24,6 +31,7 @@ export const tourRepository = {
     return prisma.tour.findFirst({
       where: { id, organizationId },
       include: {
+        ...tourMediaInclude,
         ItineraryTemplate: {
           include: {
             ItineraryTemplateStop: {
@@ -73,6 +81,7 @@ export const tourRepository = {
       skip: filters.skip,
       take: filters.take,
       orderBy: { createdAt: "desc" },
+      include: tourMediaInclude,
     });
   },
 
@@ -145,6 +154,7 @@ export const tourRepository = {
         },
       },
       include: {
+        ...tourMediaInclude,
         ItineraryTemplate: {
           include: {
             ItineraryTemplateStop: {
@@ -180,6 +190,7 @@ export const tourRepository = {
       skip: filters.skip,
       take: filters.take,
       orderBy: { createdAt: "desc" },
+      include: tourMediaInclude,
     });
   },
 

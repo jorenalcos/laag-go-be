@@ -198,6 +198,35 @@ model Organization {
   Tour                  Tour[]
 }
 
+model MediaAsset {
+  id        String      @id
+  publicId  String      @unique
+  secureUrl String
+  format    String
+  width     Int
+  height    Int
+  bytes     Int
+  createdAt DateTime    @default(now())
+  TourMedia TourMedia[]
+
+  @@index([createdAt])
+}
+
+model TourMedia {
+  id        String     @id
+  tourId    String
+  mediaId   String
+  sortOrder Int        @default(0)
+  createdAt DateTime   @default(now())
+  Tour      Tour       @relation(fields: [tourId], references: [id], onDelete: Cascade)
+  MediaAsset MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@unique([tourId, mediaId])
+  @@unique([tourId, sortOrder])
+  @@index([tourId, sortOrder])
+  @@index([mediaId])
+}
+
 model OrganizationMember {
   id             String       @id
   userId         String
@@ -278,6 +307,7 @@ model Tour {
   updatedAt                  DateTime
   defaultItineraryTemplateId String?
   Inquiry                    Inquiry[]
+  TourMedia                  TourMedia[]
   ItineraryTemplate          ItineraryTemplate? @relation(fields: [defaultItineraryTemplateId], references: [id])
   Organization               Organization       @relation(fields: [organizationId], references: [id])
 

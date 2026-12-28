@@ -85,6 +85,7 @@ describe("Tour Repository", () => {
           organizationId: "org-001",
         },
         include: {
+          TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
           ItineraryTemplate: {
             include: {
               ItineraryTemplateStop: {
@@ -144,6 +145,7 @@ describe("Tour Repository", () => {
         skip: 0,
         take: 10,
         orderBy: { createdAt: "desc" },
+        include: { TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } },
       });
 
       expect(result).toEqual(tours);
@@ -164,6 +166,7 @@ describe("Tour Repository", () => {
         skip: 0,
         take: 10,
         orderBy: { createdAt: "desc" },
+        include: { TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } },
       });
     });
   });
@@ -295,6 +298,7 @@ describe("Tour Repository", () => {
           },
         },
         include: {
+          TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
           ItineraryTemplate: {
             include: {
               ItineraryTemplateStop: {
@@ -337,6 +341,7 @@ describe("Tour Repository", () => {
         skip: 0,
         take: 12,
         orderBy: { createdAt: "desc" },
+        include: { TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } },
       });
 
       expect(result).toEqual(tours);
@@ -360,6 +365,7 @@ describe("Tour Repository", () => {
         skip: 0,
         take: 12,
         orderBy: { createdAt: "desc" },
+        include: { TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } },
       });
     });
   });

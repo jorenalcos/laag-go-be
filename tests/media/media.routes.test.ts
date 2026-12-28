@@ -3,7 +3,7 @@ import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { uploadImage } from "../../src/modules/media/media.service";
+import { persistUploadedImage } from "../../src/modules/media/media.service";
 
 vi.mock("../../src/middleware/auth.middleware", () => ({
   authenticate: (
@@ -12,9 +12,12 @@ vi.mock("../../src/middleware/auth.middleware", () => ({
     next: express.NextFunction,
   ) => next(),
 }));
+vi.mock("../../src/middleware/rbac.middleware", () => ({
+  requirePermission: () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
+}));
 
 vi.mock("../../src/modules/media/media.service", () => ({
-  uploadImage: vi.fn(),
+  persistUploadedImage: vi.fn(),
 }));
 
 import mediaRoutes from "../../src/modules/media/media.routes";
@@ -39,7 +42,7 @@ describe("media.routes", () => {
   });
 
   it("should upload an image successfully", async () => {
-    vi.mocked(uploadImage).mockResolvedValue(mockUploadedImage);
+    vi.mocked(persistUploadedImage).mockResolvedValue(mockUploadedImage as never);
 
     const response = await request(app)
       .post("/media/upload")
@@ -56,9 +59,9 @@ describe("media.routes", () => {
       data: mockUploadedImage,
     });
 
-    expect(uploadImage).toHaveBeenCalledWith(
+    expect(persistUploadedImage).toHaveBeenCalledWith(
       expect.any(Buffer),
-      { folder: "laaggo/products" },
+      { folder: "laaggo/tours" },
     );
   });
 
@@ -73,7 +76,7 @@ describe("media.routes", () => {
       message: "Please provide an image file.",
     });
 
-    expect(uploadImage).not.toHaveBeenCalled();
+    expect(persistUploadedImage).not.toHaveBeenCalled();
   });
 
   it("should reject an unsupported file type", async () => {
@@ -84,7 +87,7 @@ describe("media.routes", () => {
         contentType: "application/pdf",
       });
 
-    expect(response.status).toBe(500);
-    expect(uploadImage).not.toHaveBeenCalled();
+    expect(response.status).toBe(400);
+    expect(persistUploadedImage).not.toHaveBeenCalled();
   });
 });

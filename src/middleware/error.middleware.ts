@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from "express";
+import multer from "multer";
 
 export const errorMiddleware: ErrorRequestHandler = (
   err,
@@ -8,8 +9,9 @@ export const errorMiddleware: ErrorRequestHandler = (
 ) => {
   console.error(err);
 
-  const statusCode =
-    typeof err.statusCode === "number" ? err.statusCode : 500;
+  const statusCode = err instanceof multer.MulterError
+    ? (err.code === "LIMIT_FILE_SIZE" ? 413 : 400)
+    : typeof err.statusCode === "number" ? err.statusCode : 500;
 
   res.status(statusCode).json({
     success: false,

@@ -3,10 +3,11 @@ import type { Request, Response, NextFunction } from "express";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mediaController } from "../../src/modules/media/media.controller";
-import { uploadImage } from "../../src/modules/media/media.service";
+import { persistUploadedImage } from "../../src/modules/media/media.service";
 
 vi.mock("../../src/modules/media/media.service", () => ({
-  uploadImage: vi.fn(),
+  persistUploadedImage: vi.fn(),
+  MediaError: class MediaError extends Error { statusCode = 400; },
 }));
 
 describe("media.controller", () => {
@@ -53,13 +54,13 @@ describe("media.controller", () => {
 
   describe("upload", () => {
     it("should upload an image successfully", async () => {
-      vi.mocked(uploadImage).mockResolvedValue(mockUploadedImage);
+      vi.mocked(persistUploadedImage).mockResolvedValue(mockUploadedImage as never);
 
       await mediaController.upload(req, res, next);
 
-      expect(uploadImage).toHaveBeenCalledWith(
+      expect(persistUploadedImage).toHaveBeenCalledWith(
         mockFileBuffer,
-        { folder: "laaggo/products" },
+        { folder: "laaggo/tours" },
       );
 
       expect(statusMock).toHaveBeenCalledWith(201);
@@ -85,14 +86,14 @@ describe("media.controller", () => {
         message: "Please provide an image file.",
       });
 
-      expect(uploadImage).not.toHaveBeenCalled();
+      expect(persistUploadedImage).not.toHaveBeenCalled();
       expect(nextMock).not.toHaveBeenCalled();
     });
 
     it("should forward errors to the next middleware", async () => {
       const uploadError = new Error("Cloudinary upload failed");
 
-      vi.mocked(uploadImage).mockRejectedValue(uploadError);
+      vi.mocked(persistUploadedImage).mockRejectedValue(uploadError);
 
       await mediaController.upload(req, res, next);
 
