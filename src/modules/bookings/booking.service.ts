@@ -1,6 +1,7 @@
 import { BookingStatus } from "@prisma/client";
 
 import { bookingRepository } from "./booking.repository";
+import type { BookingAccess } from "./booking.repository";
 
 import type {
   CreateBookingInput,
@@ -33,9 +34,9 @@ const allowedTransitions: Record<BookingStatus, BookingStatus[]> = {
 };
 
 export const bookingService = {
-  async create(input: CreateBookingInput) {
+  async create(input: CreateBookingInput, access: BookingAccess) {
     try {
-      return await bookingRepository.create(input);
+      return await bookingRepository.create(input, access);
     } catch (error) {
       if (error instanceof Error) {
         switch (error.message) {
@@ -66,7 +67,7 @@ export const bookingService = {
     }
   },
 
-  async list(query: ListBookingsQuery) {
+  async list(query: ListBookingsQuery, access: BookingAccess) {
     const filters = {
       skip: (query.page - 1) * query.limit,
       take: query.limit,
@@ -76,12 +77,12 @@ export const bookingService = {
     };
 
     const [bookings, total] = await Promise.all([
-      bookingRepository.findMany(filters),
+      bookingRepository.findMany(filters, access),
       bookingRepository.count({
         status: query.status,
         inquiryId: query.inquiryId,
         quotationId: query.quotationId,
-      }),
+      }, access),
     ]);
 
     return {
@@ -95,8 +96,8 @@ export const bookingService = {
     };
   },
 
-  async getById(id: string) {
-    const booking = await bookingRepository.findById(id);
+  async getById(id: string, access: BookingAccess) {
+    const booking = await bookingRepository.findById(id, access);
 
     if (!booking) {
       throw new BookingError("Booking not found", 404);
@@ -105,8 +106,8 @@ export const bookingService = {
     return booking;
   },
 
-  async update(id: string, input: UpdateBookingInput) {
-    const booking = await bookingRepository.findById(id);
+  async update(id: string, input: UpdateBookingInput, access: BookingAccess) {
+    const booking = await bookingRepository.findById(id, access);
 
     if (!booking) {
       throw new BookingError("Booking not found", 404);
@@ -122,14 +123,15 @@ export const bookingService = {
       );
     }
 
-    return bookingRepository.update(id, input);
+    return bookingRepository.update(id, input, access);
   },
 
   async changeStatus(
     id: string,
     input: ChangeBookingStatusInput,
+    access: BookingAccess,
   ) {
-    const booking = await bookingRepository.findById(id);
+    const booking = await bookingRepository.findById(id, access);
 
     if (!booking) {
       throw new BookingError("Booking not found", 404);
@@ -162,6 +164,7 @@ export const bookingService = {
       id,
       nextStatus,
       timestamps,
+      access,
     );
   },
 };

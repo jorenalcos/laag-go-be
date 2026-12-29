@@ -1,12 +1,25 @@
 import { Router } from "express";
 
 import { authenticate } from "../../middleware/auth.middleware";
+import type { AuthRequest } from "../../middleware/auth.middleware";
 import { requirePermission } from "../../middleware/rbac.middleware";
+import type { RequestHandler } from "express";
 import { tourController } from "./tour.controller";
 
 const router = Router();
 
 router.use(authenticate);
+
+// Tours have no per-user assignment relation. ASSIGNED users cannot be given
+// a meaningful record scope here, so deny these organization-wide queries.
+const requireAllDataScope: RequestHandler = (req, res, next) => {
+  const user = (req as AuthRequest).user;
+  if (!user) return res.status(401).json({ success: false, message: "Authentication required." });
+  if (user.dataScope !== "ALL") return res.status(403).json({ success: false, message: "You do not have access to this tour." });
+  return next();
+};
+
+router.use(requireAllDataScope);
 
 router.post(
   "/",

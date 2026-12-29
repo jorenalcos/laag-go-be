@@ -106,6 +106,7 @@ export const inquiryRepository = {
       where: {
         id,
         status: TourStatus.PUBLISHED,
+        Organization: { status: "ACTIVE" },
       },
     });
   },
@@ -258,14 +259,14 @@ export const inquiryRepository = {
     });
   },
 
-  findActiveOperatorById(userId: string) {
+  findActiveAssigneeById(userId: string) {
     return prisma.user.findFirst({
       where: {
         id: userId,
         status: "ACTIVE",
         Role: {
           is: {
-            code: "OPERATOR",
+            code: { in: ["ADMIN", "OPERATOR"] },
           },
         },
       },
@@ -283,16 +284,29 @@ export const inquiryRepository = {
     });
   },
 
+  findActiveAssignees() {
+    return prisma.user.findMany({
+      where: {
+        status: "ACTIVE",
+        Role: { is: { code: { in: ["ADMIN", "OPERATOR"] } } },
+      },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, email: true, Role: { select: { code: true } } },
+    });
+  },
+
 
   async assignUser(
     inquiryId: string,
     userId: string,
     assignedById: string,
+    access: InquiryAccess,
   ) {
     return prisma.$transaction(async (tx) => {
       const result = await tx.inquiry.updateMany({
         where: {
           id: inquiryId,
+          ...buildAccessWhere(access),
         },
         data: {
           assignedUserId: userId,
@@ -315,9 +329,7 @@ export const inquiryRepository = {
       });
 
       return tx.inquiry.findUnique({
-        where: {
-          id: inquiryId,
-        },
+        where: { id: inquiryId },
         include: inquiryInclude,
       });
     });

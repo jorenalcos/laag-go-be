@@ -73,6 +73,7 @@ describe("Inquiry Controller - Assignment", () => {
         assignedUserId: "operator-1",
       },
       "manager-001",
+      { userId: "manager-001", dataScope: "ALL" },
     );
 
     expect(statusMock).toHaveBeenCalledWith(200);

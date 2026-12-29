@@ -19,6 +19,11 @@ const bookingInclude = {
   Organization: true,
 };
 
+export type BookingAccess = { userId: string; dataScope: "ALL" | "ASSIGNED" };
+function buildAccessWhere(access: BookingAccess): Prisma.BookingWhereInput {
+  return access.dataScope === "ALL" ? {} : { Inquiry: { assignedUserId: access.userId } };
+}
+
 type CreateBookingData = {
   quotationId: string;
   providerCost: number;
@@ -30,10 +35,13 @@ type UpdateBookingData = {
 };
 
 export const bookingRepository = {
-  async create(data: CreateBookingData) {
+  async create(data: CreateBookingData, access: BookingAccess) {
     return prisma.$transaction(async (tx) => {
-      const quotation = await tx.quotation.findUnique({
-        where: { id: data.quotationId },
+      const quotation = await tx.quotation.findFirst({
+        where: {
+          id: data.quotationId,
+          ...(access.dataScope === "ASSIGNED" && { Inquiry: { assignedUserId: access.userId } }),
+        },
         include: {
           Inquiry: true,
         },
@@ -89,9 +97,9 @@ export const bookingRepository = {
     });
   },
 
-  findById(id: string) {
-    return prisma.booking.findUnique({
-      where: { id },
+  findById(id: string, access: BookingAccess) {
+    return prisma.booking.findFirst({
+      where: { id, ...buildAccessWhere(access) },
       include: bookingInclude,
     });
   },
@@ -102,8 +110,9 @@ export const bookingRepository = {
     status?: BookingStatus;
     inquiryId?: string;
     quotationId?: string;
-  }) {
+  }, access: BookingAccess) {
     const where: Prisma.BookingWhereInput = {
+      ...buildAccessWhere(access),
       ...(filters.status && { status: filters.status }),
       ...(filters.inquiryId && { inquiryId: filters.inquiryId }),
       ...(filters.quotationId && { quotationId: filters.quotationId }),
@@ -124,8 +133,9 @@ export const bookingRepository = {
     status?: BookingStatus;
     inquiryId?: string;
     quotationId?: string;
-  }) {
+  }, access: BookingAccess) {
     const where: Prisma.BookingWhereInput = {
+      ...buildAccessWhere(access),
       ...(filters.status && { status: filters.status }),
       ...(filters.inquiryId && { inquiryId: filters.inquiryId }),
       ...(filters.quotationId && { quotationId: filters.quotationId }),
@@ -134,18 +144,19 @@ export const bookingRepository = {
     return prisma.booking.count({ where });
   },
 
-  update(id: string, data: UpdateBookingData) {
-    return prisma.booking.update({
-      where: { id },
+  async update(id: string, data: UpdateBookingData, access: BookingAccess) {
+    const result = await prisma.booking.updateMany({
+      where: { id, ...buildAccessWhere(access) },
       data: {
         ...data,
         updatedAt: new Date(),
       },
-      include: bookingInclude,
     });
+    if (result.count === 0) return null;
+    return prisma.booking.findFirst({ where: { id, ...buildAccessWhere(access) }, include: bookingInclude });
   },
 
-  updateStatus(
+  async updateStatus(
     id: string,
     status: BookingStatus,
     timestamps: {
@@ -153,15 +164,17 @@ export const bookingRepository = {
       completedAt?: Date | null;
       cancelledAt?: Date | null;
     },
+    access: BookingAccess,
   ) {
-    return prisma.booking.update({
-      where: { id },
+    const result = await prisma.booking.updateMany({
+      where: { id, ...buildAccessWhere(access) },
       data: {
         status,
         ...timestamps,
         updatedAt: new Date(),
       },
-      include: bookingInclude,
     });
+    if (result.count === 0) return null;
+    return prisma.booking.findFirst({ where: { id, ...buildAccessWhere(access) }, include: bookingInclude });
   },
 };

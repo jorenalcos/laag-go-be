@@ -294,31 +294,30 @@ export const inquiryService = {
     inquiryId: string,
     input: AssignInquiryInput,
     assignedById: string,
+    access: InquiryAccess,
   ) {
-    const inquiry = await inquiryRepository.findById(inquiryId, {
-      userId: "",
-      dataScope: "ALL",
-    });
+    const inquiry = await inquiryRepository.findById(inquiryId, access);
 
     if (!inquiry) {
       throw new InquiryError("Inquiry not found", 404);
     }
 
-    const operator = await inquiryRepository.findActiveOperatorById(
+    const assignee = await inquiryRepository.findActiveAssigneeById(
       input.assignedUserId,
     );
 
-    if (!operator) {
+    if (!assignee) {
       throw new InquiryError(
-        "Assigned user must be an active Operator",
+        "Assigned user must be an active Admin or Operator",
         400,
       );
     }
 
     const updatedInquiry = await inquiryRepository.assignUser(
       inquiryId,
-      operator.id,
+      assignee.id,
       assignedById,
+      access,
     );
 
     if (!updatedInquiry) {
@@ -326,5 +325,9 @@ export const inquiryService = {
     }
 
     return updatedInquiry;
-  }
+  },
+
+  listAssignableUsers() {
+    return inquiryRepository.findActiveAssignees();
+  },
 };

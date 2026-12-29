@@ -5,12 +5,15 @@ const mocks = vi.hoisted(() => ({
   count: vi.fn(),
   findFirst: vi.fn(),
   updateMany: vi.fn(),
+  userFindFirst: vi.fn(),
+  userFindMany: vi.fn(),
 
   // Assignment transaction mocks
   transaction: vi.fn(),
   txUpdateMany: vi.fn(),
   txFindUnique: vi.fn(),
   assignmentCreate: vi.fn(),
+  tourFindFirst: vi.fn(),
 }));
 
 vi.mock("../../src/lib/prisma", () => ({
@@ -23,9 +26,14 @@ vi.mock("../../src/lib/prisma", () => ({
       findFirst: mocks.findFirst,
       updateMany: mocks.updateMany,
     },
+    tour: { findFirst: mocks.tourFindFirst },
 
     inquiryAssignment: {
       create: mocks.assignmentCreate,
+    },
+    user: {
+      findFirst: mocks.userFindFirst,
+      findMany: mocks.userFindMany,
     },
   },
 }));
@@ -74,6 +82,36 @@ describe("Inquiry Repository - Access Scope", () => {
           },
         }),
     );
+  });
+
+  it("validates active assignees against only the system Admin and Operator roles", async () => {
+    mocks.userFindFirst.mockResolvedValue(null);
+    mocks.userFindMany.mockResolvedValue([]);
+
+    await inquiryRepository.findActiveAssigneeById("admin-001");
+    await inquiryRepository.findActiveAssignees();
+
+    expect(mocks.userFindFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        id: "admin-001",
+        status: "ACTIVE",
+        Role: { is: { code: { in: ["ADMIN", "OPERATOR"] } } },
+      },
+    }));
+    expect(mocks.userFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        status: "ACTIVE",
+        Role: { is: { code: { in: ["ADMIN", "OPERATOR"] } } },
+      },
+      select: expect.objectContaining({ Role: { select: { code: true } } }),
+    }));
+  });
+
+  it("only accepts published tours from active organizations for public inquiries", async () => {
+    await inquiryRepository.findPublishedTour("tour-1");
+    expect(mocks.tourFindFirst).toHaveBeenCalledWith({
+      where: { id: "tour-1", status: "PUBLISHED", Organization: { status: "ACTIVE" } },
+    });
   });
 
   describe("findMany", () => {
@@ -256,6 +294,7 @@ describe("Inquiry Repository - Access Scope", () => {
         "inquiry-001",
         "operator-002",
         "manager-001",
+        adminAccess,
       );
 
       expect(mocks.transaction).toHaveBeenCalledOnce();
@@ -294,6 +333,30 @@ describe("Inquiry Repository - Access Scope", () => {
       });
     });
 
+    it("enforces ASSIGNED scope and keeps assignment history in the same transaction", async () => {
+      const result = await inquiryRepository.assignUser(
+        "inquiry-001",
+        "admin-001",
+        "admin-001",
+        operatorAccess,
+      );
+
+      expect(mocks.txUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: {
+          id: "inquiry-001",
+          assignedUserId: operatorAccess.userId,
+        },
+      }));
+      expect(mocks.assignmentCreate).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          inquiryId: "inquiry-001",
+          assignedUserId: "admin-001",
+          assignedById: "admin-001",
+        }),
+      });
+      expect(result).toEqual({ id: "inquiry-001", assignedUserId: "operator-002" });
+    });
+
     it("should not create assignment history when inquiry does not exist", async () => {
       mocks.txUpdateMany.mockResolvedValue({ count: 0 });
 
@@ -301,6 +364,7 @@ describe("Inquiry Repository - Access Scope", () => {
         "missing-inquiry",
         "operator-002",
         "manager-001",
+        adminAccess,
       );
 
       expect(result).toBeNull();
@@ -318,6 +382,7 @@ describe("Inquiry Repository - Access Scope", () => {
           "inquiry-001",
           "operator-002",
           "manager-001",
+          adminAccess,
         ),
       ).rejects.toThrow("Assignment history creation failed");
 

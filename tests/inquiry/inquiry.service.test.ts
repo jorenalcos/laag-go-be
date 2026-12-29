@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   findMany: vi.fn(),
   count: vi.fn(),
   update: vi.fn(),
-  findActiveOperatorById: vi.fn(),
+  findActiveAssigneeById: vi.fn(),
   assignUser: vi.fn(),
 }));
 
@@ -17,7 +17,7 @@ vi.mock("../../src/modules/inquiries/inquiry.repository", () => ({
     findMany: mocks.findMany,
     count: mocks.count,
     update: mocks.update,
-    findActiveOperatorById: mocks.findActiveOperatorById,
+    findActiveAssigneeById: mocks.findActiveAssigneeById,
     assignUser: mocks.assignUser,
   },
 }));
@@ -57,7 +57,7 @@ describe("Inquiry Service - Access Scope", () => {
       internalNotes: "Updated notes",
     });
 
-    mocks.findActiveOperatorById.mockResolvedValue({
+    mocks.findActiveAssigneeById.mockResolvedValue({
       id: "operator-002",
       name: "Test Operator",
       email: "operator@example.com",
@@ -261,29 +261,51 @@ describe("Inquiry Service - Access Scope", () => {
   });
 
   describe("assign", () => {
-    it("should assign an inquiry to an active Operator", async () => {
+    it("allows an authorized Admin to assign an inquiry to themself", async () => {
+      mocks.assignUser.mockResolvedValue({ ...inquiry, assignedUserId: adminAccess.userId });
+      mocks.findActiveAssigneeById.mockResolvedValue({
+        id: adminAccess.userId,
+        name: "Test Admin",
+        email: "admin@example.com",
+        status: "ACTIVE",
+        Role: { code: "ADMIN" },
+      });
       const result = await inquiryService.assign(
+        "inquiry-001",
+        { assignedUserId: adminAccess.userId },
+        adminAccess.userId,
+        adminAccess,
+      );
+
+      expect(mocks.findById).toHaveBeenCalledWith("inquiry-001", adminAccess);
+
+      expect(mocks.findActiveAssigneeById).toHaveBeenCalledWith(adminAccess.userId);
+
+      expect(mocks.assignUser).toHaveBeenCalledWith(
+        "inquiry-001",
+        adminAccess.userId,
+        adminAccess.userId,
+        adminAccess,
+      );
+
+      expect(result.assignedUserId).toBe(adminAccess.userId);
+    });
+
+    it("allows a Manager with inquiry:assign to assign an active Operator", async () => {
+      await inquiryService.assign(
         "inquiry-001",
         { assignedUserId: "operator-002" },
         "manager-001",
+        adminAccess,
       );
 
-      expect(mocks.findById).toHaveBeenCalledWith("inquiry-001", {
-        userId: "",
-        dataScope: "ALL",
-      });
-
-      expect(mocks.findActiveOperatorById).toHaveBeenCalledWith(
-        "operator-002",
-      );
-
+      expect(mocks.findActiveAssigneeById).toHaveBeenCalledWith("operator-002");
       expect(mocks.assignUser).toHaveBeenCalledWith(
         "inquiry-001",
         "operator-002",
         "manager-001",
+        adminAccess,
       );
-
-      expect(result.assignedUserId).toBe("operator-002");
     });
 
     it("should reject assignment when the inquiry does not exist", async () => {
@@ -296,6 +318,7 @@ describe("Inquiry Service - Access Scope", () => {
             assignedUserId: "operator-002",
           },
           "admin-001",
+          adminAccess,
         )
       ).rejects.toMatchObject({
         name: "InquiryError",
@@ -303,12 +326,12 @@ describe("Inquiry Service - Access Scope", () => {
         statusCode: 404,
       });
 
-      expect(mocks.findActiveOperatorById).not.toHaveBeenCalled();
+      expect(mocks.findActiveAssigneeById).not.toHaveBeenCalled();
       expect(mocks.assignUser).not.toHaveBeenCalled();
     });
 
-    it("should reject assignment to an inactive or invalid Operator", async () => {
-      mocks.findActiveOperatorById.mockResolvedValue(null);
+    it("should reject assignment to an inactive or invalid Admin or Operator", async () => {
+      mocks.findActiveAssigneeById.mockResolvedValue(null);
 
       await expect(
         inquiryService.assign(
@@ -317,10 +340,11 @@ describe("Inquiry Service - Access Scope", () => {
             assignedUserId: "inactive-user",
           },
           "admin-001",
+          adminAccess,
         )
       ).rejects.toMatchObject({
         name: "InquiryError",
-        message: "Assigned user must be an active Operator",
+        message: "Assigned user must be an active Admin or Operator",
         statusCode: 400,
       });
 
@@ -337,6 +361,7 @@ describe("Inquiry Service - Access Scope", () => {
             assignedUserId: "operator-002",
           },
           "admin-001",
+          adminAccess,
         )
       ).rejects.toMatchObject({
         name: "InquiryError",

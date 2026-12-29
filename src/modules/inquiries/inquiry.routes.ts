@@ -15,6 +15,12 @@ export const inquiryRoutes = Router();
 inquiryRoutes.use(authenticate);
 
 inquiryRoutes.get(
+  "/operators",
+  requirePermission("inquiry:assign"),
+  inquiryController.listAssignableUsers,
+);
+
+inquiryRoutes.get(
   "/",
   requirePermission("inquiry:read"),
   inquiryController.list

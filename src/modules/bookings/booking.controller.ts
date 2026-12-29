@@ -1,8 +1,6 @@
-import type {
-  NextFunction,
-  Request,
-  Response,
-} from "express";
+import type { NextFunction, Response } from "express";
+import type { AuthRequest } from "../../middleware/auth.middleware";
+import type { BookingAccess } from "./booking.repository";
 
 import {
   createBookingSchema,
@@ -32,13 +30,23 @@ function handleError(
   return next(error);
 }
 
+function getAccess(req: AuthRequest, res: Response): BookingAccess | null {
+  if (!req.user) {
+    res.status(401).json({ success: false, message: "Authentication required" });
+    return null;
+  }
+  return { userId: req.user.id, dataScope: req.user.dataScope };
+}
+
 export const bookingController = {
   async create(
-    req: Request,
+    req: AuthRequest,
     res: Response,
     next: NextFunction,
   ) {
     try {
+      const access = getAccess(req, res);
+      if (!access) return;
       const validation = createBookingSchema.safeParse(req.body);
 
       if (!validation.success) {
@@ -49,7 +57,7 @@ export const bookingController = {
         });
       }
 
-      const booking = await bookingService.create(validation.data);
+      const booking = await bookingService.create(validation.data, access);
 
       return res.status(201).json({
         success: true,
@@ -62,11 +70,13 @@ export const bookingController = {
   },
 
   async list(
-    req: Request,
+    req: AuthRequest,
     res: Response,
     next: NextFunction,
   ) {
     try {
+      const access = getAccess(req, res);
+      if (!access) return;
       const validation = listBookingsQuerySchema.safeParse(req.query);
 
       if (!validation.success) {
@@ -77,7 +87,7 @@ export const bookingController = {
         });
       }
 
-      const result = await bookingService.list(validation.data);
+      const result = await bookingService.list(validation.data, access);
 
       return res.status(200).json({
         success: true,
@@ -90,11 +100,13 @@ export const bookingController = {
   },
 
   async getById(
-    req: Request,
+    req: AuthRequest,
     res: Response,
     next: NextFunction,
   ) {
     try {
+      const access = getAccess(req, res);
+      if (!access) return;
       const params = bookingParamsSchema.safeParse(req.params);
 
       if (!params.success) {
@@ -105,7 +117,7 @@ export const bookingController = {
         });
       }
 
-      const booking = await bookingService.getById(params.data.id);
+      const booking = await bookingService.getById(params.data.id, access);
 
       return res.status(200).json({
         success: true,
@@ -118,11 +130,13 @@ export const bookingController = {
   },
 
   async update(
-    req: Request,
+    req: AuthRequest,
     res: Response,
     next: NextFunction,
   ) {
     try {
+      const access = getAccess(req, res);
+      if (!access) return;
       const params = bookingParamsSchema.safeParse(req.params);
       const body = updateBookingSchema.safeParse(req.body);
 
@@ -140,6 +154,7 @@ export const bookingController = {
       const booking = await bookingService.update(
         params.data.id,
         body.data,
+        access,
       );
 
       return res.status(200).json({
@@ -153,11 +168,13 @@ export const bookingController = {
   },
 
   async changeStatus(
-    req: Request,
+    req: AuthRequest,
     res: Response,
     next: NextFunction,
   ) {
     try {
+      const access = getAccess(req, res);
+      if (!access) return;
       const params = bookingParamsSchema.safeParse(req.params);
       const body = changeBookingStatusSchema.safeParse(req.body);
 
@@ -175,6 +192,7 @@ export const bookingController = {
       const booking = await bookingService.changeStatus(
         params.data.id,
         body.data,
+        access,
       );
 
       return res.status(200).json({

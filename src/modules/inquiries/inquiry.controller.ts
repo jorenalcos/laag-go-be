@@ -204,6 +204,7 @@ export const inquiryController = {
         params.data.id,
         body.data,
         req.user.id,
+        { userId: req.user.id, dataScope: req.user.dataScope },
       );
 
       return res.status(200).json({
@@ -214,6 +215,14 @@ export const inquiryController = {
     } catch (error) {
       return handleError(error, next, res);
     }
+  },
+
+  async listAssignableUsers(req: AuthRequest, res: Response, next: NextFunction) {
+    if (!req.user) return res.status(401).json({ success: false, message: "Authentication required" });
+    try {
+      const operators = await inquiryService.listAssignableUsers();
+      return res.status(200).json({ success: true, data: { operators } });
+    } catch (error) { return handleError(error, next, res); }
   },
 
 
