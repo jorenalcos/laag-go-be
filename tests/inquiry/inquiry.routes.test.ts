@@ -15,12 +15,23 @@ const mocks = vi.hoisted(() => ({
   findActiveAssignees: vi.fn(),
   assignUser: vi.fn(),
   findAssignmentHistory: vi.fn(),
+    findOrganizationBySlug: vi.fn(),
+  findMembership: vi.fn(),
 }));
 
 vi.mock("../../src/modules/auth/auth.repository", () => ({
   authRepository: {
     findAuthContextById: mocks.findAuthContextById,
   },
+}));
+vi.mock("../../src/lib/prisma", () => ({
+  prisma: { organizationMember: { findFirst: mocks.findMembership } },
+}));
+vi.mock("../../src/middleware/organization.middleware", () => ({
+  requireDefaultOrganizationMember: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+vi.mock("../../src/middleware/organization.middleware", () => ({
+  requireDefaultOrganizationMember: (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
 vi.mock("../../src/modules/inquiries/inquiry.repository", () => ({
@@ -36,6 +47,7 @@ vi.mock("../../src/modules/inquiries/inquiry.repository", () => ({
     findActiveAssignees: mocks.findActiveAssignees,
     assignUser: mocks.assignUser,
     findAssignmentHistory: mocks.findAssignmentHistory,
+    findOrganizationBySlug: mocks.findOrganizationBySlug,
   },
 }));
 
@@ -46,6 +58,7 @@ const operator = {
   email: "operator@laaggo.com",
   role: "OPERATOR",
   dataScope: "ASSIGNED" as const,
+  organizationId: "org-001",
   permissions: ["inquiry:read", "inquiry:update"],
 };
 
@@ -54,6 +67,7 @@ const admin = {
   email: "admin@laaggo.com",
   role: "ADMIN",
   dataScope: "ALL" as const,
+  organizationId: "org-001",
   permissions: [
     "inquiry:read",
     "inquiry:update",
@@ -66,6 +80,7 @@ const manager = {
   email: "manager@laaggo.com",
   role: "MANAGER",
   dataScope: "ALL" as const,
+  organizationId: "org-001",
   permissions: [
     "inquiry:read",
     "inquiry:update",
@@ -109,6 +124,8 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.findMembership.mockResolvedValue({ Organization: { id: "org-001", name: "CJ Cebu Adventures" } });
+    mocks.findOrganizationBySlug.mockResolvedValue({ id: "org-001", slug: "cj-cebu-adventures", status: "ACTIVE" });
 
     mocks.findAuthContextById.mockImplementation(async (userId: string) => {
       const users = [operator, admin, manager];
@@ -189,6 +206,7 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
         {
           userId: operator.id,
           dataScope: "ASSIGNED",
+          organizationId: "org-001",
         },
       );
     });
@@ -205,6 +223,7 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
         {
           userId: admin.id,
           dataScope: "ALL",
+          organizationId: "org-001",
         },
       );
     });
@@ -221,6 +240,7 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
         {
           userId: manager.id,
           dataScope: "ALL",
+          organizationId: "org-001",
         },
       );
     });
@@ -247,6 +267,7 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
         {
           userId: operator.id,
           dataScope: "ASSIGNED",
+          organizationId: "org-001",
         },
       );
     });
@@ -274,6 +295,7 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
         {
           userId: admin.id,
           dataScope: "ALL",
+          organizationId: "org-001",
         },
       );
     });
@@ -290,6 +312,7 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
         {
           userId: manager.id,
           dataScope: "ALL",
+          organizationId: "org-001",
         },
       );
     });
@@ -311,10 +334,12 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
         "inquiry-001",
         {
           internalNotes: "Updated by operator",
+          assignedOrganizationId: "org-001",
         },
         {
           userId: operator.id,
           dataScope: "ASSIGNED",
+          organizationId: "org-001",
         },
       );
     });
@@ -347,10 +372,12 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
         "inquiry-002",
         {
           internalNotes: "Admin update",
+          assignedOrganizationId: "org-001",
         },
         {
           userId: admin.id,
           dataScope: "ALL",
+          organizationId: "org-001",
         },
       );
     });
@@ -369,10 +396,12 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
         "inquiry-002",
         {
           internalNotes: "Manager update",
+          assignedOrganizationId: "org-001",
         },
         {
           userId: manager.id,
           dataScope: "ALL",
+          organizationId: "org-001",
         },
       );
     });
@@ -387,6 +416,7 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
         Role: {
           code: "CUSTOM",
           dataScope: "ALL",
+          organizationId: "org-001",
           RolePermission: [],
         },
       });
@@ -424,12 +454,12 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
         .send({ assignedUserId: admin.id });
 
       expect(response.status).toBe(200);
-      expect(mocks.findActiveAssigneeById).toHaveBeenCalledWith(admin.id);
+      expect(mocks.findActiveAssigneeById).toHaveBeenCalledWith(admin.id, "org-001");
       expect(mocks.assignUser).toHaveBeenCalledWith(
         "inquiry-001",
         admin.id,
         admin.id,
-        { userId: admin.id, dataScope: "ALL" },
+        { userId: admin.id, dataScope: "ALL", organizationId: "org-001" },
       );
     });
 
@@ -447,13 +477,14 @@ describe("Inquiry Routes - RBAC and Data Scope", () => {
 
       expect(mocks.findActiveAssigneeById).toHaveBeenCalledWith(
         "operator-002",
+        "org-001",
       );
 
       expect(mocks.assignUser).toHaveBeenCalledWith(
         "inquiry-001",
         "operator-002",
         admin.id,
-        { userId: admin.id, dataScope: "ALL" },
+        { userId: admin.id, dataScope: "ALL", organizationId: "org-001" },
       );
     });
 

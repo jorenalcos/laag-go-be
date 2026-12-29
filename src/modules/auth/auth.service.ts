@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 
 import { authRepository } from "./auth.repository";
 import type { LoginInput } from "./auth.validation";
+import { DEFAULT_ORGANIZATION_SLUG } from "../../lib/default-organization";
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -38,11 +39,17 @@ function mapUserWithRole(user: {
       };
     }[];
   } | null;
+  OrganizationMember?: { Organization: { id: string; name: string; slug: string; status: string } }[];
 }) {
   const { Role, ...safeUser } = user;
+  const OrganizationMember = user.OrganizationMember ?? [];
+  const activeOrganization = OrganizationMember.find(
+    ({ Organization }) => Organization.slug === DEFAULT_ORGANIZATION_SLUG && Organization.status === "ACTIVE",
+  )?.Organization;
 
   return {
     ...safeUser,
+    organization: activeOrganization ? { id: activeOrganization.id, name: activeOrganization.name } : null,
     role: Role
       ? {
           code: Role.code,
@@ -112,6 +119,7 @@ export const authService = {
             ),
           }
         : null,
+      OrganizationMember: user.OrganizationMember,
     });
 
     return {

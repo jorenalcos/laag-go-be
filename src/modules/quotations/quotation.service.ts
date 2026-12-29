@@ -2,6 +2,7 @@
 import { QuotationStatus } from "@prisma/client";
 
 import { quotationRepository } from "./quotation.repository";
+import { findDefaultOrganization } from "../../lib/default-organization";
 
 import type {
   CreateQuotationInput,
@@ -42,8 +43,10 @@ const allowedTransitions: Record<
 
 export const quotationService = {
   async create(input: CreateQuotationInput) {
+    const organization = await findDefaultOrganization();
     const inquiry = await quotationRepository.findInquiry(
-      input.inquiryId
+      input.inquiryId,
+      organization.id,
     );
 
     if (!inquiry) {
@@ -66,15 +69,17 @@ export const quotationService = {
       validUntil: input.validUntil,
       terms: input.terms,
       items: input.items,
-    });
+    }, organization.id);
   },
 
   async list(query: ListQuotationsQuery) {
+    const organization = await findDefaultOrganization();
     const filters = {
       skip: (query.page - 1) * query.limit,
       take: query.limit,
       status: query.status,
       inquiryId: query.inquiryId,
+      organizationId: organization.id,
     };
 
     const [items, total] = await Promise.all([
@@ -82,6 +87,7 @@ export const quotationService = {
       quotationRepository.count({
         status: filters.status,
         inquiryId: filters.inquiryId,
+        organizationId: organization.id,
       }),
     ]);
 
@@ -97,7 +103,8 @@ export const quotationService = {
   },
 
   async getById(id: string) {
-    const quotation = await quotationRepository.findById(id);
+    const organization = await findDefaultOrganization();
+    const quotation = await quotationRepository.findById(id, organization.id);
 
     if (!quotation) {
       throw new QuotationError("Quotation not found", 404);
@@ -110,7 +117,8 @@ export const quotationService = {
     id: string,
     input: UpdateQuotationInput
   ) {
-    const quotation = await quotationRepository.findById(id);
+    const organization = await findDefaultOrganization();
+    const quotation = await quotationRepository.findById(id, organization.id);
 
     if (!quotation) {
       throw new QuotationError("Quotation not found", 404);
@@ -138,14 +146,15 @@ export const quotationService = {
       validUntil: input.validUntil,
       terms: input.terms,
       items: input.items,
-    });
+    }, organization.id);
   },
 
   async changeStatus(
     id: string,
     input: ChangeQuotationStatusInput
   ) {
-    const quotation = await quotationRepository.findById(id);
+    const organization = await findDefaultOrganization();
+    const quotation = await quotationRepository.findById(id, organization.id);
 
     if (!quotation) {
       throw new QuotationError("Quotation not found", 404);
@@ -182,6 +191,6 @@ export const quotationService = {
       );
     }
 
-    return quotationRepository.updateStatus(id, nextStatus);
+    return quotationRepository.updateStatus(id, nextStatus, organization.id);
   },
 };

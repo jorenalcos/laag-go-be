@@ -3,10 +3,12 @@ import { Router } from "express";
 import { bookingController } from "./booking.controller";
 import { authenticate } from "../../middleware/auth.middleware";
 import { requirePermission } from "../../middleware/rbac.middleware";
+import { requireDefaultOrganizationMember } from "../../middleware/organization.middleware";
 
 const router = Router();
 
 router.use(authenticate);
+router.use(requireDefaultOrganizationMember);
 
 router.post(
   "/",

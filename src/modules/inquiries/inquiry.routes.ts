@@ -3,6 +3,7 @@ import { Router } from "express";
 import { inquiryController } from "./inquiry.controller";
 import { authenticate } from "../../middleware/auth.middleware";
 import { requirePermission } from "../../middleware/rbac.middleware";
+import { requireDefaultOrganizationMember } from "../../middleware/organization.middleware";
 
 // Public guest inquiry submission
 export const publicInquiryRoutes = Router();
@@ -13,6 +14,7 @@ publicInquiryRoutes.post("/", inquiryController.create);
 export const inquiryRoutes = Router();
 
 inquiryRoutes.use(authenticate);
+inquiryRoutes.use(requireDefaultOrganizationMember);
 
 inquiryRoutes.get(
   "/operators",

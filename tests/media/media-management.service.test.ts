@@ -7,6 +7,10 @@ const { repository } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("../../src/lib/prisma", () => ({
+  prisma: { organization: { findUnique: vi.fn().mockResolvedValue({ id: "org-001", status: "ACTIVE" }) } },
+}));
+
 vi.mock("../../src/modules/media/media.repository", () => ({ mediaRepository: repository }));
 import { associateMedia, getTourMedia, MediaError, removeTourMedia, reorderTourMedia } from "../../src/modules/media/media.service";
 

@@ -24,6 +24,12 @@ vi.mock("../../src/middleware/auth.middleware", () => ({
 vi.mock("../../src/middleware/admin.middleware", () => ({
   requireAdmin: mocks.requireAdmin,
 }));
+vi.mock("../../src/middleware/organization.middleware", () => ({
+  requireDefaultOrganizationMember: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+vi.mock("../../src/middleware/organization.middleware", () => ({
+  requireDefaultOrganizationMember: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
 
 vi.mock("../../src/modules/itineraries/itinerary.controller", () => ({
   itineraryController: {

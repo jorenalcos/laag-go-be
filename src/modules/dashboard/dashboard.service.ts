@@ -28,8 +28,8 @@ function formatStatusCounts<T extends string>(
 }
 
 export const dashboardService = {
-  async getSummary() {
-    const data = await dashboardRepository.getSummary();
+  async getSummary(organizationId: string) {
+    const data = await dashboardRepository.getSummary(organizationId);
 
     const inquiries = formatStatusCounts(
       Object.values(InquiryStatus),

@@ -3,12 +3,13 @@ import { Router } from "express";
 
 import { authenticate } from "../../middleware/auth.middleware";
 import { requireAdmin } from "../../middleware/admin.middleware";
+import { requireDefaultOrganizationMember } from "../../middleware/organization.middleware";
 
 import { itineraryController } from "./itinerary.controller";
 
 const router = Router();
 
-router.use(authenticate, requireAdmin);
+router.use(authenticate, requireAdmin, requireDefaultOrganizationMember);
 
 // Itinerary templates
 router.post("/", itineraryController.create);

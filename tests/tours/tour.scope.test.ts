@@ -15,6 +15,9 @@ vi.mock("../../src/middleware/auth.middleware", () => ({
     next();
   },
 }));
+vi.mock("../../src/middleware/organization.middleware", () => ({
+  requireDefaultOrganizationMember: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
 vi.mock("../../src/modules/tours/tour.controller", () => ({
   tourController: {
     create: state.handler,

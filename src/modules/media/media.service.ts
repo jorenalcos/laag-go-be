@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 
 import cloudinary from "../../lib/cloudinary";
 import { mediaRepository } from "./media.repository";
+import { findDefaultOrganization } from "../../lib/default-organization";
 
 export interface UploadImageOptions {
   folder: string;
@@ -87,7 +88,8 @@ export async function persistUploadedImage(buffer: Buffer, options: UploadImageO
 }
 
 export async function associateMedia(tourId: string, mediaId: string, sortOrder?: number) {
-  if (!(await mediaRepository.findTour(tourId))) throw new MediaError("Tour not found", 404);
+  const organization = await findDefaultOrganization();
+  if (!(await mediaRepository.findTour(tourId, organization.id))) throw new MediaError("Tour not found", 404);
   if (!(await mediaRepository.findAsset(mediaId))) throw new MediaError("Media not found", 404);
   try {
     const current = await mediaRepository.listTourMedia(tourId);
@@ -103,12 +105,14 @@ export async function associateMedia(tourId: string, mediaId: string, sortOrder?
 }
 
 export async function getTourMedia(tourId: string) {
-  if (!(await mediaRepository.findTour(tourId))) throw new MediaError("Tour not found", 404);
+  const organization = await findDefaultOrganization();
+  if (!(await mediaRepository.findTour(tourId, organization.id))) throw new MediaError("Tour not found", 404);
   return mediaRepository.listTourMedia(tourId);
 }
 
 export async function reorderTourMedia(tourId: string, mediaIds: string[]) {
-  if (!(await mediaRepository.findTour(tourId))) throw new MediaError("Tour not found", 404);
+  const organization = await findDefaultOrganization();
+  if (!(await mediaRepository.findTour(tourId, organization.id))) throw new MediaError("Tour not found", 404);
   const current = await mediaRepository.listTourMedia(tourId);
   const currentIds = new Set(current.map((item) => item.mediaId));
   if (mediaIds.length !== current.length || new Set(mediaIds).size !== mediaIds.length || mediaIds.some((id) => !currentIds.has(id))) {
@@ -118,7 +122,8 @@ export async function reorderTourMedia(tourId: string, mediaIds: string[]) {
 }
 
 export async function removeTourMedia(tourId: string, mediaId: string) {
-  if (!(await mediaRepository.findTour(tourId))) throw new MediaError("Tour not found", 404);
+  const organization = await findDefaultOrganization();
+  if (!(await mediaRepository.findTour(tourId, organization.id))) throw new MediaError("Tour not found", 404);
   const current = await mediaRepository.listTourMedia(tourId);
   if (!current.some((item) => item.mediaId === mediaId)) throw new MediaError("Tour media association not found", 404);
   const remaining = current.filter((item) => item.mediaId !== mediaId).map((item) => item.mediaId);

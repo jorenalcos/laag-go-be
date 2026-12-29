@@ -58,6 +58,7 @@ describe("Auth Repository", () => {
               },
             },
           },
+          OrganizationMember: { include: { Organization: true } },
         },
       });
 
@@ -131,6 +132,7 @@ describe("Auth Repository", () => {
               },
             },
           },
+          OrganizationMember: { include: { Organization: true } },
         },
       });
 

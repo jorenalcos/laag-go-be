@@ -7,7 +7,6 @@ import {
 
 import { prisma } from "../../lib/prisma";
 
-const DEFAULT_ORGANIZATION_SLUG = "cj-cebu-adventures";
 
 const bookingInclude = {
   Inquiry: true,
@@ -19,9 +18,9 @@ const bookingInclude = {
   Organization: true,
 };
 
-export type BookingAccess = { userId: string; dataScope: "ALL" | "ASSIGNED" };
+export type BookingAccess = { userId: string; dataScope: "ALL" | "ASSIGNED"; organizationId: string };
 function buildAccessWhere(access: BookingAccess): Prisma.BookingWhereInput {
-  return access.dataScope === "ALL" ? {} : { Inquiry: { assignedUserId: access.userId } };
+  return { organizationId: access.organizationId, ...(access.dataScope === "ASSIGNED" && { Inquiry: { assignedUserId: access.userId } }) };
 }
 
 type CreateBookingData = {
@@ -40,7 +39,8 @@ export const bookingRepository = {
       const quotation = await tx.quotation.findFirst({
         where: {
           id: data.quotationId,
-          ...(access.dataScope === "ASSIGNED" && { Inquiry: { assignedUserId: access.userId } }),
+          Inquiry: { assignedOrganizationId: access.organizationId },
+          ...(access.dataScope === "ASSIGNED" && { Inquiry: { assignedUserId: access.userId, assignedOrganizationId: access.organizationId } }),
         },
         include: {
           Inquiry: true,
@@ -68,13 +68,7 @@ export const bookingRepository = {
         throw new Error("BOOKING_ALREADY_EXISTS");
       }
 
-      const organization = await tx.organization.findUnique({
-        where: {
-          slug: DEFAULT_ORGANIZATION_SLUG,
-        },
-      });
-
-      if (!organization) {
+      if (!access.organizationId) {
         throw new Error("ORGANIZATION_NOT_FOUND");
       }
 
@@ -83,7 +77,7 @@ export const bookingRepository = {
           id: randomUUID(),
           inquiryId: quotation.inquiryId,
           quotationId: quotation.id,
-          organizationId: organization.id,
+          organizationId: access.organizationId,
           status: BookingStatus.PENDING_CONFIRMATION,
           currency: quotation.currency,
           agreedTotal: quotation.sellingTotal,

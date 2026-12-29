@@ -15,6 +15,9 @@ vi.mock("../../src/middleware/auth.middleware", () => ({
 vi.mock("../../src/middleware/rbac.middleware", () => ({
   requirePermission: () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
 }));
+vi.mock("../../src/middleware/organization.middleware", () => ({
+  requireDefaultOrganizationMember: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
+}));
 
 vi.mock("../../src/modules/media/media.service", () => ({
   persistUploadedImage: vi.fn(),

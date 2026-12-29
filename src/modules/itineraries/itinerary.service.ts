@@ -11,9 +11,7 @@ import type {
   UpdateItineraryInput,
   UpdateItineraryStopInput,
 } from "./itinerary.validation";
-
-const ORGANIZATION_SLUG =
-  process.env.DEFAULT_ORGANIZATION_SLUG || "cj-cebu-adventures";
+import { DEFAULT_ORGANIZATION_SLUG } from "../../lib/default-organization";
 
 export class ItineraryError extends Error {
   constructor(
@@ -26,18 +24,13 @@ export class ItineraryError extends Error {
 }
 
 async function getOrganization() {
-  const organization =
-    await itineraryRepository.findOrganizationBySlug(
-      ORGANIZATION_SLUG
-    );
-
+  const organization = await itineraryRepository.findOrganizationBySlug(DEFAULT_ORGANIZATION_SLUG);
   if (!organization || organization.status !== "ACTIVE") {
     throw new ItineraryError(
       "The default LaagGo organization is unavailable or inactive",
       500
     );
   }
-
   return organization;
 }
 

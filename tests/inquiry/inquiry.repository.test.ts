@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   txFindUnique: vi.fn(),
   assignmentCreate: vi.fn(),
   tourFindFirst: vi.fn(),
+  organizationFindUnique: vi.fn(),
 }));
 
 vi.mock("../../src/lib/prisma", () => ({
@@ -26,6 +27,7 @@ vi.mock("../../src/lib/prisma", () => ({
       findFirst: mocks.findFirst,
       updateMany: mocks.updateMany,
     },
+    organization: { findUnique: mocks.organizationFindUnique },
     tour: { findFirst: mocks.tourFindFirst },
 
     inquiryAssignment: {
@@ -43,11 +45,13 @@ import { inquiryRepository } from "../../src/modules/inquiries/inquiry.repositor
 const operatorAccess = {
   userId: "operator-001",
   dataScope: "ASSIGNED" as const,
+  organizationId: "org-001",
 };
 
 const adminAccess = {
   userId: "admin-001",
   dataScope: "ALL" as const,
+  organizationId: "org-001",
 };
 
 describe("Inquiry Repository - Access Scope", () => {
@@ -88,29 +92,31 @@ describe("Inquiry Repository - Access Scope", () => {
     mocks.userFindFirst.mockResolvedValue(null);
     mocks.userFindMany.mockResolvedValue([]);
 
-    await inquiryRepository.findActiveAssigneeById("admin-001");
-    await inquiryRepository.findActiveAssignees();
+    await inquiryRepository.findActiveAssigneeById("admin-001", "org-001");
+    await inquiryRepository.findActiveAssignees("org-001");
 
     expect(mocks.userFindFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: {
         id: "admin-001",
         status: "ACTIVE",
         Role: { is: { code: { in: ["ADMIN", "OPERATOR"] } } },
+        OrganizationMember: { some: { organizationId: "org-001" } },
       },
     }));
     expect(mocks.userFindMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
         status: "ACTIVE",
         Role: { is: { code: { in: ["ADMIN", "OPERATOR"] } } },
+        OrganizationMember: { some: { organizationId: "org-001" } },
       },
       select: expect.objectContaining({ Role: { select: { code: true } } }),
     }));
   });
 
   it("only accepts published tours from active organizations for public inquiries", async () => {
-    await inquiryRepository.findPublishedTour("tour-1");
+    await inquiryRepository.findPublishedTour("tour-1", "org-001");
     expect(mocks.tourFindFirst).toHaveBeenCalledWith({
-      where: { id: "tour-1", status: "PUBLISHED", Organization: { status: "ACTIVE" } },
+      where: { id: "tour-1", organizationId: "org-001", status: "PUBLISHED", Organization: { status: "ACTIVE" } },
     });
   });
 
@@ -127,6 +133,7 @@ describe("Inquiry Repository - Access Scope", () => {
         expect.objectContaining({
           where: {
             assignedUserId: operatorAccess.userId,
+            assignedOrganizationId: "org-001",
           },
         }),
       );
@@ -137,7 +144,7 @@ describe("Inquiry Repository - Access Scope", () => {
 
       expect(mocks.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {},
+          where: { assignedOrganizationId: "org-001" },
         }),
       );
     });
@@ -156,6 +163,7 @@ describe("Inquiry Repository - Access Scope", () => {
         expect.objectContaining({
           where: expect.objectContaining({
             assignedUserId: operatorAccess.userId,
+            assignedOrganizationId: "org-001",
             status: "NEW",
             OR: expect.any(Array),
           }),
@@ -171,6 +179,7 @@ describe("Inquiry Repository - Access Scope", () => {
       expect(mocks.count).toHaveBeenCalledWith({
         where: {
           assignedUserId: operatorAccess.userId,
+          assignedOrganizationId: "org-001",
         },
       });
     });
@@ -179,7 +188,7 @@ describe("Inquiry Repository - Access Scope", () => {
       await inquiryRepository.count({}, adminAccess);
 
       expect(mocks.count).toHaveBeenCalledWith({
-        where: {},
+        where: { assignedOrganizationId: "org-001" },
       });
     });
   });
@@ -193,6 +202,7 @@ describe("Inquiry Repository - Access Scope", () => {
           where: {
             id: "inquiry-001",
             assignedUserId: operatorAccess.userId,
+            assignedOrganizationId: "org-001",
           },
         }),
       );
@@ -205,6 +215,7 @@ describe("Inquiry Repository - Access Scope", () => {
         expect.objectContaining({
           where: {
             id: "inquiry-001",
+            assignedOrganizationId: "org-001",
           },
         }),
       );
@@ -224,6 +235,7 @@ describe("Inquiry Repository - Access Scope", () => {
           where: {
             id: "inquiry-001",
             assignedUserId: operatorAccess.userId,
+            assignedOrganizationId: "org-001",
           },
         }),
       );
@@ -240,6 +252,7 @@ describe("Inquiry Repository - Access Scope", () => {
         expect.objectContaining({
           where: {
             id: "inquiry-001",
+            assignedOrganizationId: "org-001",
           },
         }),
       );
@@ -302,6 +315,7 @@ describe("Inquiry Repository - Access Scope", () => {
       expect(mocks.txUpdateMany).toHaveBeenCalledWith({
         where: {
           id: "inquiry-001",
+          assignedOrganizationId: "org-001",
         },
         data: expect.objectContaining({
           assignedUserId: "operator-002",
@@ -345,6 +359,7 @@ describe("Inquiry Repository - Access Scope", () => {
         where: {
           id: "inquiry-001",
           assignedUserId: operatorAccess.userId,
+            assignedOrganizationId: "org-001",
         },
       }));
       expect(mocks.assignmentCreate).toHaveBeenCalledWith({

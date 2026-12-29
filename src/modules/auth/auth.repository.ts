@@ -14,6 +14,7 @@ export const authRepository = {
             },
           },
         },
+        OrganizationMember: { include: { Organization: true } },
       },
     });
   },
@@ -45,6 +46,7 @@ export const authRepository = {
             },
           },
         },
+        OrganizationMember: { include: { Organization: true } },
       },
     });
   },

@@ -35,7 +35,8 @@ function getAccess(req: AuthRequest, res: Response): BookingAccess | null {
     res.status(401).json({ success: false, message: "Authentication required" });
     return null;
   }
-  return { userId: req.user.id, dataScope: req.user.dataScope };
+  if (!req.user.organizationId) return null;
+  return { userId: req.user.id, dataScope: req.user.dataScope, organizationId: req.user.organizationId };
 }
 
 export const bookingController = {

@@ -9,8 +9,8 @@ export const mediaRepository = {
   findAsset(id: string) {
     return prisma.mediaAsset.findUnique({ where: { id } });
   },
-  findTour(id: string) {
-    return prisma.tour.findFirst({ where: { id }, select: { id: true } });
+  findTour(id: string, organizationId: string) {
+    return prisma.tour.findFirst({ where: { id, organizationId }, select: { id: true } });
   },
   listTourMedia(tourId: string) {
     return prisma.tourMedia.findMany({

@@ -9,9 +9,7 @@ import type {
   PublicToursQuery,
 } from "./tour.validation";
 import { randomUUID } from "crypto";
-
-const ORGANIZATION_SLUG =
-  process.env.DEFAULT_ORGANIZATION_SLUG || "cj-cebu-adventures";
+import { DEFAULT_ORGANIZATION_SLUG } from "../../lib/default-organization";
 
 export class TourError extends Error {
   constructor(
@@ -34,16 +32,13 @@ function createSlug(value: string): string {
 }
 
 async function getOrganization() {
-  const organization =
-    await tourRepository.findOrganizationBySlug(ORGANIZATION_SLUG);
-
+  const organization = await tourRepository.findOrganizationBySlug(DEFAULT_ORGANIZATION_SLUG);
   if (!organization || organization.status !== "ACTIVE") {
     throw new TourError(
       "The default LaagGo organization is unavailable or inactive",
       500
     );
   }
-
   return organization;
 }
 

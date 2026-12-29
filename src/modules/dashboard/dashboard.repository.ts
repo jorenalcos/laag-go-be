@@ -5,7 +5,7 @@ import {
 import { prisma } from "../../lib/prisma";
 
 export const dashboardRepository = {
-  async getSummary() {
+  async getSummary(organizationId: string) {
     const [
       inquiryCounts,
       quotationCounts,
@@ -17,6 +17,7 @@ export const dashboardRepository = {
     ] = await Promise.all([
       // Inquiry counts grouped by status.
       prisma.inquiry.groupBy({
+        where: { assignedOrganizationId: organizationId },
         by: ["status"],
         _count: {
           _all: true,
@@ -25,6 +26,7 @@ export const dashboardRepository = {
 
       // Quotation counts grouped by status.
       prisma.quotation.groupBy({
+        where: { Inquiry: { assignedOrganizationId: organizationId } },
         by: ["status"],
         _count: {
           _all: true,
@@ -33,6 +35,7 @@ export const dashboardRepository = {
 
       // Booking counts grouped by status.
       prisma.booking.groupBy({
+        where: { organizationId },
         by: ["status"],
         _count: {
           _all: true,
@@ -42,6 +45,7 @@ export const dashboardRepository = {
       // Revenue from confirmed and completed bookings.
       prisma.booking.aggregate({
         where: {
+          organizationId,
           status: {
             in: [
               BookingStatus.CONFIRMED,
@@ -59,6 +63,7 @@ export const dashboardRepository = {
 
       // Latest five inquiries.
       prisma.inquiry.findMany({
+        where: { assignedOrganizationId: organizationId },
         take: 5,
         orderBy: {
           createdAt: "desc",
@@ -81,6 +86,7 @@ export const dashboardRepository = {
 
       // Latest five quotations.
       prisma.quotation.findMany({
+        where: { Inquiry: { assignedOrganizationId: organizationId } },
         take: 5,
         orderBy: {
           createdAt: "desc",
@@ -97,6 +103,7 @@ export const dashboardRepository = {
 
       // Latest five bookings.
       prisma.booking.findMany({
+        where: { organizationId },
         take: 5,
         orderBy: {
           createdAt: "desc",

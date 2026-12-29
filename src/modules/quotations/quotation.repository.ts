@@ -49,15 +49,15 @@ function calculateItems(items: QuotationItemInput[]) {
 }
 
 export const quotationRepository = {
-  findInquiry(id: string) {
-    return prisma.inquiry.findUnique({
-      where: { id },
+  findInquiry(id: string, organizationId: string) {
+    return prisma.inquiry.findFirst({
+      where: { id, assignedOrganizationId: organizationId },
     });
   },
 
-  findById(id: string) {
-    return prisma.quotation.findUnique({
-      where: { id },
+  findById(id: string, organizationId: string) {
+    return prisma.quotation.findFirst({
+      where: { id, Inquiry: { assignedOrganizationId: organizationId } },
       include: quotationInclude,
     });
   },
@@ -67,9 +67,11 @@ export const quotationRepository = {
     take: number;
     status?: QuotationStatus;
     inquiryId?: string;
+    organizationId: string;
   }) {
     const where: Prisma.QuotationWhereInput = {
       ...(filters.status && { status: filters.status }),
+      Inquiry: { assignedOrganizationId: filters.organizationId },
       ...(filters.inquiryId && {
         inquiryId: filters.inquiryId,
       }),
@@ -90,9 +92,11 @@ export const quotationRepository = {
   count(filters: {
     status?: QuotationStatus;
     inquiryId?: string;
+    organizationId: string;
   }) {
     const where: Prisma.QuotationWhereInput = {
       ...(filters.status && { status: filters.status }),
+      Inquiry: { assignedOrganizationId: filters.organizationId },
       ...(filters.inquiryId && {
         inquiryId: filters.inquiryId,
       }),
@@ -101,11 +105,12 @@ export const quotationRepository = {
     return prisma.quotation.count({ where });
   },
 
-  async createDraft(data: CreateQuotationData) {
+  async createDraft(data: CreateQuotationData, organizationId: string) {
     return prisma.$transaction(async (tx) => {
       const latest = await tx.quotation.aggregate({
         where: {
           inquiryId: data.inquiryId,
+          Inquiry: { assignedOrganizationId: organizationId },
         },
         _max: {
           version: true,
@@ -144,11 +149,12 @@ export const quotationRepository = {
 
   async updateDraft(
     id: string,
-    data: UpdateQuotationData
+    data: UpdateQuotationData,
+    organizationId: string
   ) {
     return prisma.$transaction(async (tx) => {
-      const quotation = await tx.quotation.findUnique({
-        where: { id },
+      const quotation = await tx.quotation.findFirst({
+        where: { id, Inquiry: { assignedOrganizationId: organizationId } },
         select: {
           id: true,
           status: true,
@@ -189,6 +195,7 @@ export const quotationRepository = {
         await tx.quotationItem.deleteMany({
           where: {
             quotationId: id,
+            Quotation: { Inquiry: { assignedOrganizationId: organizationId } },
           },
         });
 
@@ -200,22 +207,24 @@ export const quotationRepository = {
         });
       }
 
-      return tx.quotation.update({
-        where: { id },
+      await tx.quotation.updateMany({
+        where: { id, Inquiry: { assignedOrganizationId: organizationId } },
         data: updateData,
-        include: quotationInclude,
       });
+      return tx.quotation.findFirstOrThrow({ where: { id, Inquiry: { assignedOrganizationId: organizationId } }, include: quotationInclude });
     });
   },
 
   updateStatus(
     id: string,
-    status: QuotationStatus
+    status: QuotationStatus,
+    organizationId: string
   ) {
     const now = new Date();
 
-    return prisma.quotation.update({
-      where: { id },
+    return prisma.$transaction(async (tx) => {
+      await tx.quotation.updateMany({
+      where: { id, Inquiry: { assignedOrganizationId: organizationId } },
       data: {
         status,
         ...(status === QuotationStatus.SENT && {
@@ -226,7 +235,8 @@ export const quotationRepository = {
         }),
         updatedAt: now,
       },
-      include: quotationInclude,
+      });
+      return tx.quotation.findFirst({ where: { id, Inquiry: { assignedOrganizationId: organizationId } }, include: quotationInclude });
     });
   },
 };

@@ -30,11 +30,13 @@ import {
 const operatorAccess = {
   userId: "operator-001",
   dataScope: "ASSIGNED" as const,
+  organizationId: "org-001",
 };
 
 const adminAccess = {
   userId: "admin-001",
   dataScope: "ALL" as const,
+  organizationId: "org-001",
 };
 
 const inquiry = {
@@ -187,6 +189,7 @@ describe("Inquiry Service - Access Scope", () => {
         "inquiry-001",
         {
           internalNotes: "Updated notes",
+          assignedOrganizationId: "org-001",
         },
         operatorAccess,
       );
@@ -200,6 +203,7 @@ describe("Inquiry Service - Access Scope", () => {
         "inquiry-001",
         {
           internalNotes: "Updated notes",
+          assignedOrganizationId: "org-001",
         },
         operatorAccess,
       );
@@ -254,6 +258,7 @@ describe("Inquiry Service - Access Scope", () => {
         "inquiry-001",
         {
           internalNotes: "Admin update",
+          assignedOrganizationId: "org-001",
         },
         adminAccess,
       );
@@ -279,7 +284,7 @@ describe("Inquiry Service - Access Scope", () => {
 
       expect(mocks.findById).toHaveBeenCalledWith("inquiry-001", adminAccess);
 
-      expect(mocks.findActiveAssigneeById).toHaveBeenCalledWith(adminAccess.userId);
+      expect(mocks.findActiveAssigneeById).toHaveBeenCalledWith(adminAccess.userId, "org-001");
 
       expect(mocks.assignUser).toHaveBeenCalledWith(
         "inquiry-001",
@@ -299,7 +304,7 @@ describe("Inquiry Service - Access Scope", () => {
         adminAccess,
       );
 
-      expect(mocks.findActiveAssigneeById).toHaveBeenCalledWith("operator-002");
+      expect(mocks.findActiveAssigneeById).toHaveBeenCalledWith("operator-002", "org-001");
       expect(mocks.assignUser).toHaveBeenCalledWith(
         "inquiry-001",
         "operator-002",

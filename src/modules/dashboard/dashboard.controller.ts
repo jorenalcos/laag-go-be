@@ -1,19 +1,20 @@
 import type {
   NextFunction,
-  Request,
   Response,
 } from "express";
 
 import { dashboardService } from "./dashboard.service";
+import type { AuthRequest } from "../../middleware/auth.middleware";
 
 export const dashboardController = {
   async getSummary(
-    _req: Request,
+    req: AuthRequest,
     res: Response,
     next: NextFunction,
   ) {
     try {
-      const summary = await dashboardService.getSummary();
+      if (!req.user?.organizationId) return res.status(403).json({ success: false, message: "Organization membership required." });
+      const summary = await dashboardService.getSummary(req.user.organizationId);
 
       return res.status(200).json({
         success: true,

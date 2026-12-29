@@ -10,14 +10,18 @@ import jwt from "jsonwebtoken";
 
 const JWT_SECRET = "test-jwt-secret";
 
-const { findAuthContextById } = vi.hoisted(() => ({
+const { findAuthContextById, findMembership } = vi.hoisted(() => ({
   findAuthContextById: vi.fn(),
+  findMembership: vi.fn(),
 }));
 
 vi.mock("../../src/modules/auth/auth.repository", () => ({
   authRepository: {
     findAuthContextById,
   },
+}));
+vi.mock("../../src/lib/prisma", () => ({
+  prisma: { organizationMember: { findFirst: findMembership } },
 }));
 
 function createMocks(authorization?: string) {
@@ -87,6 +91,8 @@ describe("authenticate middleware", () => {
   beforeEach(() => {
     vi.stubEnv("JWT_SECRET", JWT_SECRET);
     findAuthContextById.mockReset();
+    findMembership.mockReset();
+    findMembership.mockResolvedValue({ Organization: { id: "org-001", name: "CJ Cebu Adventures" } });
   });
 
   afterEach(() => {
@@ -200,6 +206,8 @@ describe("authenticate middleware", () => {
       email: "admin@laaggo.local",
       role: "ADMIN",
       dataScope: "ALL",
+      organizationId: "org-001",
+      organizationName: "CJ Cebu Adventures",
       permissions: ["tour:create", "tour:read"],
     });
 

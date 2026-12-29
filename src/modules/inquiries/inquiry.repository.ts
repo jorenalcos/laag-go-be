@@ -12,6 +12,7 @@ import type { CreateInquiryInput } from "./inquiry.validation";
 export type InquiryAccess = {
   userId: string;
   dataScope: "ALL" | "ASSIGNED";
+  organizationId: string;
 };
 
 type InquiryData = Pick<
@@ -25,7 +26,7 @@ type InquiryData = Pick<
   | "pickupLocation"
   | "specialRequests"
   | "tourId"
->;
+> & { assignedOrganizationId: string };
 
 type GuestStopInput = NonNullable<
   NonNullable<CreateInquiryInput["itinerary"]>["stops"]
@@ -57,11 +58,12 @@ function buildAccessWhere(
   access: InquiryAccess
 ): Prisma.InquiryWhereInput {
   if (access.dataScope === "ALL") {
-    return {};
+    return { assignedOrganizationId: access.organizationId };
   }
 
   return {
     assignedUserId: access.userId,
+    assignedOrganizationId: access.organizationId,
   };
 }
 
@@ -101,20 +103,26 @@ function buildInquiryWhere(
 }
 
 export const inquiryRepository = {
-  findPublishedTour(id: string) {
+  findOrganizationBySlug(slug: string) {
+    return prisma.organization.findUnique({ where: { slug } });
+  },
+
+  findPublishedTour(id: string, organizationId: string) {
     return prisma.tour.findFirst({
       where: {
         id,
+        organizationId,
         status: TourStatus.PUBLISHED,
         Organization: { status: "ACTIVE" },
       },
     });
   },
 
-  findPublishedTemplate(id: string) {
+  findPublishedTemplate(id: string, organizationId: string) {
     return prisma.itineraryTemplate.findFirst({
       where: {
         id,
+        organizationId,
         status: ItineraryStatus.PUBLISHED,
       },
       include: {
@@ -145,6 +153,7 @@ export const inquiryRepository = {
           pickupLocation: data.pickupLocation ?? null,
           specialRequests: data.specialRequests ?? null,
           tourId: data.tourId ?? null,
+          assignedOrganizationId: data.assignedOrganizationId,
           status: InquiryStatus.NEW,
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -259,7 +268,7 @@ export const inquiryRepository = {
     });
   },
 
-  findActiveAssigneeById(userId: string) {
+  findActiveAssigneeById(userId: string, organizationId: string) {
     return prisma.user.findFirst({
       where: {
         id: userId,
@@ -269,6 +278,7 @@ export const inquiryRepository = {
             code: { in: ["ADMIN", "OPERATOR"] },
           },
         },
+        OrganizationMember: { some: { organizationId } },
       },
       select: {
         id: true,
@@ -284,11 +294,12 @@ export const inquiryRepository = {
     });
   },
 
-  findActiveAssignees() {
+  findActiveAssignees(organizationId: string) {
     return prisma.user.findMany({
       where: {
         status: "ACTIVE",
         Role: { is: { code: { in: ["ADMIN", "OPERATOR"] } } },
+        OrganizationMember: { some: { organizationId } },
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
       select: { id: true, name: true, email: true, Role: { select: { code: true } } },

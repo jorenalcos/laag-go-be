@@ -12,6 +12,7 @@ import type {
   UpdateInquiryInput,
   AssignInquiryInput,
 } from "./inquiry.validation";
+import { findDefaultOrganization } from "../../lib/default-organization";
 
 export class InquiryError extends Error {
   constructor(
@@ -25,11 +26,10 @@ export class InquiryError extends Error {
 
 export const inquiryService = {
   async create(input: CreateInquiryInput) {
+    const organization = await findDefaultOrganization();
     // Validate the selected tour, if provided.
     if (input.tourId) {
-      const tour = await inquiryRepository.findPublishedTour(
-        input.tourId
-      );
+      const tour = await inquiryRepository.findPublishedTour(input.tourId, organization.id);
 
       if (!tour) {
         throw new InquiryError(
@@ -81,7 +81,8 @@ export const inquiryService = {
 
         const template =
           await inquiryRepository.findPublishedTemplate(
-            requestedItinerary.templateId
+            requestedItinerary.templateId,
+            organization.id,
           );
 
         if (!template) {
@@ -158,6 +159,7 @@ export const inquiryService = {
 
     return inquiryRepository.createWithItinerary(
       {
+        assignedOrganizationId: organization.id,
         guestName: input.guestName,
         guestEmail: input.guestEmail,
         guestPhone: input.guestPhone,
@@ -236,9 +238,7 @@ export const inquiryService = {
         ...(input.status !== undefined && {
           status: input.status,
         }),
-        ...(input.assignedOrganizationId !== undefined && {
-          assignedOrganizationId: input.assignedOrganizationId,
-        }),
+        assignedOrganizationId: access.organizationId,
         ...(input.internalNotes !== undefined && {
           internalNotes: input.internalNotes,
         }),
@@ -304,6 +304,7 @@ export const inquiryService = {
 
     const assignee = await inquiryRepository.findActiveAssigneeById(
       input.assignedUserId,
+      inquiry.assignedOrganizationId ?? access.organizationId,
     );
 
     if (!assignee) {
@@ -328,6 +329,9 @@ export const inquiryService = {
   },
 
   listAssignableUsers() {
-    return inquiryRepository.findActiveAssignees();
+    return inquiryRepository.findOrganizationBySlug(process.env.DEFAULT_ORGANIZATION_SLUG || "cj-cebu-adventures").then((organization) => {
+      if (!organization || organization.status !== "ACTIVE") throw new InquiryError("Default organization is unavailable", 500);
+      return inquiryRepository.findActiveAssignees(organization.id);
+    });
   },
 };

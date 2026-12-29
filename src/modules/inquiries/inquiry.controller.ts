@@ -81,6 +81,7 @@ export const inquiryController = {
       const result = await inquiryService.list(validation.data, {
         userId: req.user.id,
         dataScope: req.user.dataScope,
+          organizationId: req.user.organizationId!,
       });
 
       return res.status(200).json({
@@ -115,6 +116,7 @@ export const inquiryController = {
         {
           userId: req.user.id,
           dataScope: req.user.dataScope,
+          organizationId: req.user.organizationId!,
         }
       );
 
@@ -160,6 +162,7 @@ export const inquiryController = {
         {
           userId: req.user.id,
           dataScope: req.user.dataScope,
+          organizationId: req.user.organizationId!,
         }
       );
 
@@ -204,7 +207,7 @@ export const inquiryController = {
         params.data.id,
         body.data,
         req.user.id,
-        { userId: req.user.id, dataScope: req.user.dataScope },
+        { userId: req.user.id, dataScope: req.user.dataScope, organizationId: req.user.organizationId! },
       );
 
       return res.status(200).json({
@@ -268,6 +271,7 @@ export const inquiryController = {
         {
           userId: req.user.id,
           dataScope: req.user.dataScope,
+          organizationId: req.user.organizationId!,
         },
         {
           page: query.data.page,

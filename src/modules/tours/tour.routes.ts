@@ -3,12 +3,14 @@ import { Router } from "express";
 import { authenticate } from "../../middleware/auth.middleware";
 import type { AuthRequest } from "../../middleware/auth.middleware";
 import { requirePermission } from "../../middleware/rbac.middleware";
+import { requireDefaultOrganizationMember } from "../../middleware/organization.middleware";
 import type { RequestHandler } from "express";
 import { tourController } from "./tour.controller";
 
 const router = Router();
 
 router.use(authenticate);
+router.use(requireDefaultOrganizationMember);
 
 // Tours have no per-user assignment relation. ASSIGNED users cannot be given
 // a meaningful record scope here, so deny these organization-wide queries.
