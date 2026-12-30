@@ -45,9 +45,18 @@ export const bookingParamsSchema = z.object({
   id: z.string().min(1, "Booking ID is required"),
 });
 
+export const recordPaymentSchema = z.object({
+  amount: z.coerce.number().finite().positive("Payment amount must be greater than zero"),
+  method: z.enum(["CASH", "BANK_TRANSFER", "GCASH", "OTHER"]),
+  paidAt: z.iso.datetime().transform((value) => new Date(value)),
+  referenceNo: z.string().trim().max(120).nullable().optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
+});
+
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type UpdateBookingInput = z.infer<typeof updateBookingSchema>;
 export type ChangeBookingStatusInput = z.infer<
   typeof changeBookingStatusSchema
 >;
 export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>;
+export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>;

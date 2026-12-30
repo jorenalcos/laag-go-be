@@ -106,6 +106,25 @@ export const bookingService = {
     return booking;
   },
 
+  async getPayments(id: string, access: BookingAccess) {
+    const result = await bookingRepository.getPayments(id, access);
+    if (!result) throw new BookingError("Booking not found", 404);
+    return result;
+  },
+
+  async recordPayment(id: string, input: import("./booking.validation").RecordPaymentInput, access: BookingAccess) {
+    try {
+      return await bookingRepository.recordPayment(id, input, access);
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === "BOOKING_NOT_FOUND") throw new BookingError("Booking not found", 404);
+        if (error.message === "BOOKING_CANCELLED") throw new BookingError("Payments cannot be recorded for cancelled bookings", 400);
+        if (error.message === "PAYMENT_OVERPAYMENT") throw new BookingError("Payment exceeds the outstanding balance", 400);
+      }
+      throw error;
+    }
+  },
+
   async update(id: string, input: UpdateBookingInput, access: BookingAccess) {
     const booking = await bookingRepository.findById(id, access);
 

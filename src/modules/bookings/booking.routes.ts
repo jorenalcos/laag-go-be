@@ -28,6 +28,9 @@ router.get(
   bookingController.getById
 );
 
+router.get("/:id/payments", requirePermission("booking:payment:read"), bookingController.getPayments);
+router.post("/:id/payments", requirePermission("booking:payment:record"), bookingController.recordPayment);
+
 router.patch(
   "/:id",
   requirePermission("booking:update"),

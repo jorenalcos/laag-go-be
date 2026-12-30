@@ -113,6 +113,7 @@ const OPERATOR_PERMISSIONS = [
   "quotation:update",
 
   "booking:read",
+  "booking:payment:read",
 
   "guest_itinerary:create",
   "guest_itinerary:read",

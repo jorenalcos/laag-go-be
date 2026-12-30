@@ -8,6 +8,7 @@ import {
   changeBookingStatusSchema,
   listBookingsQuerySchema,
   bookingParamsSchema,
+  recordPaymentSchema,
 } from "./booking.validation";
 
 import {
@@ -40,6 +41,29 @@ function getAccess(req: AuthRequest, res: Response): BookingAccess | null {
 }
 
 export const bookingController = {
+  async getPayments(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const access = getAccess(req, res);
+      if (!access) return;
+      const params = bookingParamsSchema.safeParse(req.params);
+      if (!params.success) return res.status(400).json({ success: false, message: "Invalid booking ID", errors: params.error.flatten() });
+      const result = await bookingService.getPayments(params.data.id, access);
+      return res.status(200).json({ success: true, message: "Booking payments retrieved successfully", data: result });
+    } catch (error) { return handleError(error, next, res); }
+  },
+
+  async recordPayment(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const access = getAccess(req, res);
+      if (!access) return;
+      const params = bookingParamsSchema.safeParse(req.params);
+      const body = recordPaymentSchema.safeParse(req.body);
+      if (!params.success || !body.success) return res.status(400).json({ success: false, message: "Validation failed", errors: { params: params.success ? undefined : params.error.flatten(), body: body.success ? undefined : body.error.flatten() } });
+      const result = await bookingService.recordPayment(params.data.id, body.data, access);
+      return res.status(201).json({ success: true, message: "Payment recorded successfully", data: result });
+    } catch (error) { return handleError(error, next, res); }
+  },
+
   async create(
     req: AuthRequest,
     res: Response,
