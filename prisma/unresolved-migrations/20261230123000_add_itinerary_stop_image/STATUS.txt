@@ -1,0 +1,2 @@
+Preserved outside prisma/migrations because this directory had no migration.sql.
+No migration SQL was created. Review the intended feature and migration before adding it to Prisma migration history.
