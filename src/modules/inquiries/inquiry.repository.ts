@@ -118,12 +118,12 @@ export const inquiryRepository = {
     });
   },
 
-  findPublishedTemplate(id: string, organizationId: string) {
+  findPublishedTemplate(id: string) {
     return prisma.itineraryTemplate.findFirst({
       where: {
         id,
-        organizationId,
         status: ItineraryStatus.PUBLISHED,
+        Organization: { status: "ACTIVE" },
       },
       include: {
         ItineraryTemplateStop: {

@@ -97,6 +97,99 @@ export const itineraryRepository = {
     });
   },
 
+  findPublicMany(filters: { skip: number; take: number; search?: string }) {
+    return prisma.itineraryTemplate.findMany({
+      where: {
+        status: ItineraryStatus.PUBLISHED,
+        Organization: { status: "ACTIVE" },
+        ...(filters.search && { name: { contains: filters.search, mode: "insensitive" } }),
+      },
+      skip: filters.skip,
+      take: filters.take,
+      orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+      include: {
+        ItineraryTemplateStop: { orderBy: [{ dayNumber: "asc" }, { sortOrder: "asc" }] },
+        Tour: {
+          where: { status: "PUBLISHED", Organization: { status: "ACTIVE" } },
+          orderBy: { createdAt: "desc" },
+          include: {
+            TourMedia: {
+              orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+              include: { MediaAsset: { select: { secureUrl: true } } },
+            },
+            TourDestination: {
+              where: { Destination: { status: "ACTIVE" } },
+              orderBy: { createdAt: "asc" },
+              include: {
+                Destination: {
+                  select: {
+                    id: true,
+                    slug: true,
+                    name: true,
+                    city: true,
+                    region: true,
+                    country: true,
+                    CoverMedia: { select: { secureUrl: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  },
+
+  countPublic(search?: string) {
+    return prisma.itineraryTemplate.count({
+      where: {
+        status: ItineraryStatus.PUBLISHED,
+        Organization: { status: "ACTIVE" },
+        ...(search && { name: { contains: search, mode: "insensitive" } }),
+      },
+    });
+  },
+
+  findPublicById(id: string) {
+    return prisma.itineraryTemplate.findFirst({
+      where: {
+        id,
+        status: ItineraryStatus.PUBLISHED,
+        Organization: { status: "ACTIVE" },
+      },
+      include: {
+        ItineraryTemplateStop: { orderBy: [{ dayNumber: "asc" }, { sortOrder: "asc" }] },
+        Tour: {
+          where: { status: "PUBLISHED", Organization: { status: "ACTIVE" } },
+          orderBy: { createdAt: "desc" },
+          include: {
+            TourMedia: {
+              orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+              include: { MediaAsset: { select: { secureUrl: true } } },
+            },
+            TourDestination: {
+              where: { Destination: { status: "ACTIVE" } },
+              orderBy: { createdAt: "asc" },
+              include: {
+                Destination: {
+                  select: {
+                    id: true,
+                    slug: true,
+                    name: true,
+                    city: true,
+                    region: true,
+                    country: true,
+                    CoverMedia: { select: { secureUrl: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  },
+
   create(
     data: Omit<
       Prisma.ItineraryTemplateUncheckedCreateInput,

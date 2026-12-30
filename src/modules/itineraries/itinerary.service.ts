@@ -10,8 +10,55 @@ import type {
   ListItinerariesQuery,
   UpdateItineraryInput,
   UpdateItineraryStopInput,
+  PublicItinerariesQuery,
 } from "./itinerary.validation";
 import { DEFAULT_ORGANIZATION_SLUG } from "../../lib/default-organization";
+
+type PublicItineraryRecord = NonNullable<Awaited<ReturnType<typeof itineraryRepository.findPublicById>>>;
+
+function toPublicItinerary(itinerary: PublicItineraryRecord) {
+  const tours = itinerary.Tour.map((tour) => ({
+    id: tour.id,
+    title: tour.title,
+    slug: tour.slug,
+    description: tour.description,
+    currency: tour.currency,
+    priceBasis: tour.priceBasis,
+    basePrice: tour.basePrice?.toString() ?? null,
+    durationDays: tour.durationDays,
+    coverImageUrl: tour.TourMedia[0]?.MediaAsset.secureUrl ?? null,
+    destinations: tour.TourDestination.map(({ Destination }) => ({
+      id: Destination.id,
+      slug: Destination.slug,
+      name: Destination.name,
+      city: Destination.city,
+      region: Destination.region,
+      country: Destination.country,
+      coverImageUrl: Destination.CoverMedia?.secureUrl ?? null,
+    })),
+  }));
+  const destinations = new Map(tours.flatMap((tour) => tour.destinations.map((destination) => [destination.id, destination] as const)));
+
+  return {
+    id: itinerary.id,
+    name: itinerary.name,
+    description: itinerary.description,
+    durationDays: itinerary.durationDays,
+    isFeatured: itinerary.isFeatured,
+    coverImageUrl: tours.find((tour) => tour.coverImageUrl)?.coverImageUrl ?? null,
+    stops: itinerary.ItineraryTemplateStop.map((stop) => ({
+      id: stop.id,
+      dayNumber: stop.dayNumber,
+      sortOrder: stop.sortOrder,
+      name: stop.name,
+      description: stop.description,
+      location: stop.location,
+      durationMinutes: stop.durationMinutes,
+    })),
+    destinations: [...destinations.values()],
+    tours,
+  };
+}
 
 export class ItineraryError extends Error {
   constructor(
@@ -93,6 +140,33 @@ function normalizeStop(
 }
 
 export const itineraryService = {
+  async listPublic(query: PublicItinerariesQuery) {
+    const filters = {
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+      search: query.search,
+    };
+    const [items, total] = await Promise.all([
+      itineraryRepository.findPublicMany(filters),
+      itineraryRepository.countPublic(query.search),
+    ]);
+    return {
+      items: items.map(toPublicItinerary),
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+  },
+
+  async getPublicById(id: string) {
+    const itinerary = await itineraryRepository.findPublicById(id);
+    if (!itinerary) throw new ItineraryError("Published itinerary not found", 404);
+    return toPublicItinerary(itinerary);
+  },
+
   async create(input: CreateItineraryInput) {
     const organization = await getOrganization();
 

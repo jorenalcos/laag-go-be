@@ -14,7 +14,7 @@ const itinerarySchema = z.object({
   type: z.enum(["TEMPLATE", "CUSTOM", "MIXED"]),
   templateId: z.string().trim().min(1).nullable().optional(),
   name: z.string().trim().min(2).max(200),
-  durationDays: z.coerce.number().int().min(1).max(30),
+  durationDays: z.coerce.number().int().min(1).max(365),
   notes: z.string().trim().max(3000).nullable().optional(),
   stops: z.array(itineraryStopSchema).max(150).optional(),
 }).strict().superRefine((itinerary, ctx) => {

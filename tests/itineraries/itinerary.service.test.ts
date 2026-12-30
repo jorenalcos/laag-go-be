@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   findById: vi.fn(),
   findMany: vi.fn(),
   count: vi.fn(),
+  findPublicMany: vi.fn(),
+  countPublic: vi.fn(),
+  findPublicById: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
   updateStatus: vi.fn(),
@@ -22,6 +25,9 @@ vi.mock("../../src/modules/itineraries/itinerary.repository", () => ({
     findById: mocks.findById,
     findMany: mocks.findMany,
     count: mocks.count,
+    findPublicMany: mocks.findPublicMany,
+    countPublic: mocks.countPublic,
+    findPublicById: mocks.findPublicById,
     create: mocks.create,
     update: mocks.update,
     updateStatus: mocks.updateStatus,
@@ -64,6 +70,43 @@ const itinerary = {
   ItineraryTemplateStop: [stop],
 };
 
+const publicItinerary = {
+  id: "itinerary-public-001",
+  organizationId: organization.id,
+  name: "South Cebu Adventure",
+  description: "A Cebu south tour",
+  durationDays: 2,
+  status: ItineraryStatus.PUBLISHED,
+  isFeatured: true,
+  ItineraryTemplateStop: [{ ...stop, templateId: "itinerary-public-001" }],
+  Tour: [
+    {
+      id: "tour-public-001",
+      title: "Kawasan Falls Tour",
+      slug: "kawasan-falls-tour",
+      description: "Explore the falls",
+      currency: "PHP",
+      priceBasis: "CUSTOM_QUOTE",
+      basePrice: null,
+      durationDays: 2,
+      TourMedia: [{ MediaAsset: { secureUrl: "https://cdn.example/tour.jpg" } }],
+      TourDestination: [
+        {
+          Destination: {
+            id: "destination-001",
+            slug: "badian",
+            name: "Badian",
+            city: null,
+            region: "Cebu",
+            country: "Philippines",
+            CoverMedia: { secureUrl: "https://cdn.example/badian.jpg" },
+          },
+        },
+      ],
+    },
+  ],
+};
+
 const createInput = {
   name: "South Cebu Adventure",
   description: "A Cebu south tour",
@@ -88,6 +131,9 @@ describe("Itinerary Service", () => {
     mocks.findById.mockResolvedValue(itinerary);
     mocks.findMany.mockResolvedValue([itinerary]);
     mocks.count.mockResolvedValue(1);
+    mocks.findPublicMany.mockResolvedValue([publicItinerary]);
+    mocks.countPublic.mockResolvedValue(1);
+    mocks.findPublicById.mockResolvedValue(publicItinerary);
     mocks.create.mockResolvedValue(itinerary);
     mocks.update.mockResolvedValue({ count: 1 });
     mocks.updateStatus.mockResolvedValue({ count: 1 });
@@ -95,6 +141,78 @@ describe("Itinerary Service", () => {
     mocks.findStop.mockResolvedValue(stop);
     mocks.updateStop.mockResolvedValue({ count: 1 });
     mocks.deleteStop.mockResolvedValue({ count: 1 });
+  });
+
+  describe("public listing", () => {
+    it("returns paginated, public-safe itineraries with published tours", async () => {
+      mocks.countPublic.mockResolvedValue(13);
+      const result = await itineraryService.listPublic({
+        page: 2,
+        limit: 12,
+        search: "Cebu",
+      });
+
+      expect(mocks.findPublicMany).toHaveBeenCalledWith({
+        skip: 12,
+        take: 12,
+        search: "Cebu",
+      });
+      expect(mocks.countPublic).toHaveBeenCalledWith("Cebu");
+      expect(result.pagination).toEqual({
+        page: 2,
+        limit: 12,
+        total: 13,
+        totalPages: 2,
+      });
+      expect(result.items[0]).toMatchObject({
+        id: "itinerary-public-001",
+        name: "South Cebu Adventure",
+        coverImageUrl: "https://cdn.example/tour.jpg",
+        stops: [
+          expect.objectContaining({
+            name: "Kawasan Falls",
+            dayNumber: 1,
+            location: "Badian, Cebu",
+          }),
+        ],
+        destinations: [
+          expect.objectContaining({
+            id: "destination-001",
+            name: "Badian",
+            coverImageUrl: "https://cdn.example/badian.jpg",
+          }),
+        ],
+        tours: [
+          expect.objectContaining({
+            id: "tour-public-001",
+            slug: "kawasan-falls-tour",
+            coverImageUrl: "https://cdn.example/tour.jpg",
+          }),
+        ],
+      });
+      expect(result.items[0]).not.toHaveProperty("organizationId");
+      expect(result.items[0]).not.toHaveProperty("status");
+      expect(result.items[0].stops[0]).not.toHaveProperty("templateId");
+    });
+
+    it("returns a published itinerary by ID", async () => {
+      const result = await itineraryService.getPublicById("itinerary-public-001");
+
+      expect(mocks.findPublicById).toHaveBeenCalledWith("itinerary-public-001");
+      expect(result.name).toBe("South Cebu Adventure");
+      expect(result.tours).toHaveLength(1);
+    });
+
+    it("does not return missing or unpublished itineraries", async () => {
+      mocks.findPublicById.mockResolvedValue(null);
+
+      await expect(
+        itineraryService.getPublicById("not-published"),
+      ).rejects.toMatchObject({
+        name: "ItineraryError",
+        statusCode: 404,
+      });
+    });
   });
 
   describe("create", () => {

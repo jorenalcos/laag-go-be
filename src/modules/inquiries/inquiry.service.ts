@@ -82,7 +82,6 @@ export const inquiryService = {
         const template =
           await inquiryRepository.findPublishedTemplate(
             requestedItinerary.templateId,
-            organization.id,
           );
 
         if (!template) {

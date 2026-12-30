@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   txFindUnique: vi.fn(),
   assignmentCreate: vi.fn(),
   tourFindFirst: vi.fn(),
+  itineraryTemplateFindFirst: vi.fn(),
   organizationFindUnique: vi.fn(),
 }));
 
@@ -29,6 +30,7 @@ vi.mock("../../src/lib/prisma", () => ({
     },
     organization: { findUnique: mocks.organizationFindUnique },
     tour: { findFirst: mocks.tourFindFirst },
+    itineraryTemplate: { findFirst: mocks.itineraryTemplateFindFirst },
 
     inquiryAssignment: {
       create: mocks.assignmentCreate,
@@ -117,6 +119,26 @@ describe("Inquiry Repository - Access Scope", () => {
     await inquiryRepository.findPublishedTour("tour-1", "org-001");
     expect(mocks.tourFindFirst).toHaveBeenCalledWith({
       where: { id: "tour-1", organizationId: "org-001", status: "PUBLISHED", Organization: { status: "ACTIVE" } },
+    });
+  });
+
+  it("only accepts published itinerary templates from active organizations", async () => {
+    await inquiryRepository.findPublishedTemplate("itinerary-1");
+
+    expect(mocks.itineraryTemplateFindFirst).toHaveBeenCalledWith({
+      where: {
+        id: "itinerary-1",
+        status: "PUBLISHED",
+        Organization: { status: "ACTIVE" },
+      },
+      include: {
+        ItineraryTemplateStop: {
+          orderBy: [
+            { dayNumber: "asc" },
+            { sortOrder: "asc" },
+          ],
+        },
+      },
     });
   });
 

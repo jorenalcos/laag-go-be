@@ -14,6 +14,8 @@ import {
   itineraryParamsSchema,
   itineraryStopParamsSchema,
   listItinerariesQuerySchema,
+  publicItinerariesQuerySchema,
+  publicItineraryParamsSchema,
 } from "./itinerary.validation";
 
 import {
@@ -37,6 +39,51 @@ function handleError(
 }
 
 export const itineraryController = {
+  async listPublic(req: Request, res: Response, next: NextFunction) {
+    try {
+      const validation = publicItinerariesQuerySchema.safeParse(req.query);
+
+      if (!validation.success) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid query parameters",
+          errors: validation.error.flatten(),
+        });
+      }
+
+      const result = await itineraryService.listPublic(validation.data);
+
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      return handleError(error, next, res);
+    }
+  },
+
+  async getPublicById(req: Request, res: Response, next: NextFunction) {
+    try {
+      const validation = publicItineraryParamsSchema.safeParse(req.params);
+
+      if (!validation.success) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid itinerary ID",
+        });
+      }
+
+      const itinerary = await itineraryService.getPublicById(validation.data.id);
+
+      return res.status(200).json({
+        success: true,
+        data: { itinerary },
+      });
+    } catch (error) {
+      return handleError(error, next, res);
+    }
+  },
+
   async create(req: Request, res: Response, next: NextFunction) {
     try {
       const validation = createItinerarySchema.safeParse(req.body);
