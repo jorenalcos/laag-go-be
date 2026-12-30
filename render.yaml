@@ -3,7 +3,7 @@ services:
     name: laaggo-api
     runtime: node
     autoDeployTrigger: "off"
-    buildCommand: npm ci --include=dev --production=false && npx prisma generate && npm run build
+    buildCommand: npm ci --include=dev --production=false && npm ls --include=dev @types/node @types/express && npx prisma generate && npm run typecheck && npm run build
     startCommand: npm start
     healthCheckPath: /api/v1/health
     envVars:
