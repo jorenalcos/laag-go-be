@@ -1,13 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockFindUnique } = vi.hoisted(() => ({
+const { mockFindUnique, mockRoleUpsert, mockUserCreate } = vi.hoisted(() => ({
   mockFindUnique: vi.fn(),
+  mockRoleUpsert: vi.fn(),
+  mockUserCreate: vi.fn(),
 }));
 
 vi.mock("../../src/lib/prisma", () => ({
   prisma: {
     user: {
       findUnique: mockFindUnique,
+      create: mockUserCreate,
+    },
+    role: {
+      upsert: mockRoleUpsert,
     },
   },
 }));
@@ -17,6 +23,62 @@ import { authRepository } from "../../src/modules/auth/auth.repository";
 describe("Auth Repository", () => {
   beforeEach(() => {
     mockFindUnique.mockReset();
+    mockRoleUpsert.mockReset();
+    mockUserCreate.mockReset();
+  });
+
+  describe("traveler registration", () => {
+    it("ensures only the fixed permissionless traveler role", async () => {
+      mockRoleUpsert.mockResolvedValue({ id: "traveler-role", dataScope: "ASSIGNED", RolePermission: [] });
+
+      const result = await authRepository.getOrCreateTravelerRole();
+
+      expect(mockRoleUpsert).toHaveBeenCalledWith({
+        where: { code: "TRAVELER" },
+        update: {},
+        create: expect.objectContaining({
+          code: "TRAVELER",
+          name: "Traveler",
+          dataScope: "ASSIGNED",
+          isSystem: true,
+        }),
+        select: {
+          id: true,
+          dataScope: true,
+          RolePermission: {
+            select: {
+              Permission: { select: { code: true } },
+            },
+          },
+        },
+      });
+      expect(result).toEqual({ id: "traveler-role", dataScope: "ASSIGNED", RolePermission: [] });
+    });
+
+    it("creates traveler accounts with a safe profile selection", async () => {
+      const data = {
+        id: "traveler-001",
+        name: "Traveler",
+        email: "traveler@example.com",
+        passwordHash: "secret",
+        roleId: "traveler-role",
+        updatedAt: new Date(),
+      };
+      mockUserCreate.mockResolvedValue({ id: data.id });
+
+      await authRepository.createTraveler(data);
+
+      expect(mockUserCreate).toHaveBeenCalledWith(expect.objectContaining({
+        data: { ...data, status: "ACTIVE" },
+        select: expect.objectContaining({
+          id: true,
+          name: true,
+          email: true,
+          Role: expect.any(Object),
+        }),
+      }));
+      expect(mockUserCreate.mock.calls[0][0].select).not.toHaveProperty("passwordHash");
+    });
   });
 
   describe("findByEmail", () => {

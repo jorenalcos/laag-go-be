@@ -1,10 +1,39 @@
 import type { NextFunction, Request, Response } from "express";
 
 import { authService, AuthError } from "./auth.service";
-import { loginSchema } from "./auth.validation";
+import { loginSchema, registerSchema } from "./auth.validation";
 import type { AuthRequest } from "../../middleware/auth.middleware";
 
 export const authController = {
+  async register(req: Request, res: Response, next: NextFunction) {
+    try {
+      const validation = registerSchema.safeParse(req.body);
+
+      if (!validation.success) {
+        return res.status(400).json({
+          success: false,
+          message: "Validation failed",
+          errors: validation.error.flatten(),
+        });
+      }
+
+      const result = await authService.register(validation.data);
+      return res.status(201).json({
+        success: true,
+        message: "Registration successful",
+        data: result,
+      });
+    } catch (error) {
+      if (error instanceof AuthError) {
+        return res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+        });
+      }
+      return next(error);
+    }
+  },
+
   async login(req: Request, res: Response, next: NextFunction) {
     try {
       const validation = loginSchema.safeParse(req.body);

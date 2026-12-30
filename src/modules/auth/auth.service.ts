@@ -1,8 +1,9 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import { randomUUID } from "crypto";
 
 import { authRepository } from "./auth.repository";
-import type { LoginInput } from "./auth.validation";
+import type { LoginInput, RegisterInput } from "./auth.validation";
 import { DEFAULT_ORGANIZATION_SLUG } from "../../lib/default-organization";
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -65,7 +66,41 @@ function mapUserWithRole(user: {
   };
 }
 
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
+}
+
 export const authService = {
+  async register(input: RegisterInput) {
+    const role = await authRepository.getOrCreateTravelerRole();
+    if (!role || role.dataScope !== "ASSIGNED" || role.RolePermission.length > 0) {
+      throw new AuthError("Traveler registration is not available right now", 503);
+    }
+
+    const passwordHash = await bcrypt.hash(input.password, 12);
+    try {
+      const user = await authRepository.createTraveler({
+        id: randomUUID(),
+        name: input.name,
+        email: input.email.toLowerCase(),
+        passwordHash,
+        roleId: role.id,
+        updatedAt: new Date(),
+      });
+      return {
+        user: mapUserWithRole({
+          ...user,
+          OrganizationMember: [],
+        }),
+      };
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new AuthError("A user with this email already exists", 409);
+      }
+      throw error;
+    }
+  },
+
   async login(input: LoginInput) {
     const email = input.email.toLowerCase();
 

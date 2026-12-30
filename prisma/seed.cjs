@@ -144,6 +144,13 @@ const roles = [
     dataScope: "ASSIGNED",
     permissions: OPERATOR_PERMISSIONS,
   },
+  {
+    code: "TRAVELER",
+    name: "Traveler",
+    description: "Public marketplace account without operational permissions.",
+    dataScope: "ASSIGNED",
+    permissions: [],
+  },
 ];
 
 async function seedPermissions(db = prisma) {
