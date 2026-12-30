@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: laaggo-api
+    runtime: node
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev --production=false && npm ls --include=dev @types/node @types/express && npx prisma generate && npm run typecheck && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEFAULT_ORGANIZATION_SLUG
+        value: cj-cebu-adventures
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

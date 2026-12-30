@@ -5,6 +5,7 @@ import app from "./app";
 import { prisma } from "./lib/prisma";
 
 const PORT = Number(process.env.PORT) || 5000;
+const HOST = "0.0.0.0";
 
 async function bootstrap() {
   try {
@@ -12,8 +13,8 @@ async function bootstrap() {
 
     console.log("Connected to PostgreSQL");
 
-    const server = app.listen(PORT, () => {
-      console.log(`LaagGo API running on http://localhost:${PORT}`);
+    const server = app.listen(PORT, HOST, () => {
+      console.log(`LaagGo API listening on ${HOST}:${PORT}`);
     });
 
     let isShuttingDown = false;
