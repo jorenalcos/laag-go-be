@@ -422,20 +422,35 @@ describe("Tour Service", () => {
 
   describe("getPublicBySlug", () => {
     it("should return a published tour by slug", async () => {
+      mockRepository.findPublicBySlug.mockResolvedValue({
+        ...tour,
+        status: TourStatus.PUBLISHED,
+      });
       const result = await tourService.getPublicBySlug("cebu-south-tour");
 
-      expect(result).toEqual(tour);
+      expect(result).toMatchObject({
+        slug: "cebu-south-tour",
+        status: TourStatus.PUBLISHED,
+      });
       expect(mockRepository.findPublicBySlug).toHaveBeenCalledWith(
         "cebu-south-tour",
       );
     });
 
-    it("should reject when the published tour does not exist", async () => {
+    it.each([
+      ["missing tour", "missing-tour"],
+      ["unpublished tour", "draft-tour"],
+      ["tour belonging to an inactive organization", "inactive-org-tour"],
+    ])("returns not found for a %s", async (_description, slug) => {
       mockRepository.findPublicBySlug.mockResolvedValue(null);
 
       await expect(
-        tourService.getPublicBySlug("missing-tour"),
-      ).rejects.toThrow("Published tour not found");
+        tourService.getPublicBySlug(slug),
+      ).rejects.toMatchObject({
+        name: "TourError",
+        statusCode: 404,
+        message: "Published tour not found",
+      });
     });
   });
 });
