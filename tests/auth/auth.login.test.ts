@@ -37,6 +37,21 @@ describe("POST /api/v1/auth/login", () => {
     };
   });
 
+  it("allows the production frontend to preflight JSON login requests", async () => {
+    const response = await request(app)
+      .options("/api/v1/auth/login")
+      .set("Origin", "https://laag-go-web.onrender.com")
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "content-type");
+
+    expect(response.status).toBe(204);
+    expect(response.headers["access-control-allow-origin"]).toBe(
+      "https://laag-go-web.onrender.com",
+    );
+    expect(response.headers["access-control-allow-methods"]).toContain("POST");
+    expect(response.headers["access-control-allow-headers"]).toContain("content-type");
+  });
+
   it("should login successfully with valid credentials", async () => {
     mockFindByEmail.mockResolvedValue(activeUser);
 

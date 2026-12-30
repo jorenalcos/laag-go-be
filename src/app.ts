@@ -9,16 +9,20 @@ import { errorMiddleware } from "./middleware/error.middleware";
 import { apiRateLimiter } from "./middleware/rate-limit.middleware";
 
 const app = express();
-const allowedOrigins = (process.env.CORS_ORIGIN ?? "")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const productionFrontendOrigin = "https://laag-go-web.onrender.com";
+const allowedOrigins = new Set([
+  productionFrontendOrigin,
+  ...(process.env.CORS_ORIGIN ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+]);
 
 app.use(
   cors({
     origin: (origin, callback) => {
       // Allow requests without an Origin header (e.g. server-to-server).
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.has(origin)) {
         return callback(null, true);
       }
 

@@ -14,9 +14,9 @@ Set these values in Render without committing them:
   schema migration releases only.
 - `JWT_SECRET`: strong, private signing secret.
 - `ADMIN_EMAILS`: comma-separated platform administrator email allowlist.
-- `CORS_ORIGIN`: exact browser origin(s). The production frontend origin is
-  `https://laag-go-web.onrender.com`; add any additional approved origins as a
-  comma-separated list. Do not use `*`.
+- `CORS_ORIGIN`: additional exact browser origin(s), comma-separated. The
+  production frontend origin `https://laag-go-web.onrender.com` is explicitly
+  allowlisted by the API; add any other approved origins here. Do not use `*`.
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`:
   required for media upload and management.
 
