@@ -10,6 +10,13 @@ const { inquiryRepo, quotationRepo, bookingRepo } = vi.hoisted(() => ({
 vi.mock("../../src/modules/inquiries/inquiry.repository", () => ({ inquiryRepository: inquiryRepo }));
 vi.mock("../../src/modules/quotations/quotation.repository", () => ({ quotationRepository: quotationRepo }));
 vi.mock("../../src/modules/bookings/booking.repository", () => ({ bookingRepository: bookingRepo }));
+vi.mock("../../src/lib/default-organization", () => ({
+  findDefaultOrganization: vi.fn().mockResolvedValue({
+    id: "default-organization",
+    slug: "cj-cebu-adventures",
+    status: "ACTIVE",
+  }),
+}));
 
 import { inquiryService } from "../../src/modules/inquiries/inquiry.service";
 import { quotationService } from "../../src/modules/quotations/quotation.service";
