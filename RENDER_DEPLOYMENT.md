@@ -14,9 +14,9 @@ Set these values in Render without committing them:
   schema migration releases only.
 - `JWT_SECRET`: strong, private signing secret.
 - `ADMIN_EMAILS`: comma-separated platform administrator email allowlist.
-- `CORS_ORIGIN`: exact browser origin(s) for the Vercel production frontend,
-  comma-separated if there is more than one (for example,
-  `https://app.example.com`). Do not use `*`.
+- `CORS_ORIGIN`: exact browser origin(s). The production frontend origin is
+  `https://laag-go-web.onrender.com`; add any additional approved origins as a
+  comma-separated list. Do not use `*`.
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`:
   required for media upload and management.
 
@@ -45,9 +45,9 @@ set a fixed port. `DATABASE_URL` should use Neon's pooled host (`-pooler`), whil
    existing seed script is manual (`npm run db:seed`), requires
    `SEED_ADMIN_NAME`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD`, and is not
    part of the Render Blueprint or startup process.
-4. Configure the exact Vercel frontend origin in `CORS_ORIGIN`, then manually
-   deploy the service after approval. Check Render's health status and exercise
-   health, login, registration, public itinerary, and inquiry flows.
+4. Configure the exact production frontend origin in `CORS_ORIGIN`, then
+   manually deploy the service after approval. Check Render's health status and
+   exercise health, login, registration, public itinerary, and inquiry flows.
 
 The application CORS middleware allows requests without an `Origin` header and
 browser requests only when their exact origin is listed in `CORS_ORIGIN`. Add
