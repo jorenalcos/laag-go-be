@@ -9,6 +9,8 @@ import quotationRoutes from "../modules/quotations/quotation.routes";
 import bookingRoutes from "../modules/bookings/booking.routes";
 import dashboardRoutes from "../modules/dashboard/dashboard.routes";
 import mediaRoutes from "../modules/media/media.routes";
+import destinationRoutes from "../modules/destinations/destination.routes";
+import publicDestinationRoutes from "../modules/destinations/public-destination.routes";
 import {
   inquiryRoutes,
   publicInquiryRoutes,
@@ -29,6 +31,8 @@ router.use("/admin", adminRoutes);
 
 router.use("/tours", tourRoutes);
 router.use("/public/tours", publicTourRoutes);
+router.use("/destinations", destinationRoutes);
+router.use("/public/destinations", publicDestinationRoutes);
 router.use("/itineraries", itineraryRoutes);
 router.use("/public/inquiries", publicInquiryRoutes);
 router.use("/inquiries", inquiryRoutes);

@@ -27,6 +27,14 @@ router.post(
   mediaController.upload,
 );
 
+router.post(
+  "/destinations/upload",
+  authenticate,
+  requirePermission("destination:manage"),
+  upload.single("image"),
+  (req, res, next) => mediaController.upload(req, res, next, "laaggo/destinations"),
+);
+
 router.get("/tours/:tourId", authenticate, requireDefaultOrganizationMember, requirePermission("tour:read"), requireTourDataScope, mediaController.listTour);
 router.post("/tours/:tourId", authenticate, requireDefaultOrganizationMember, requirePermission("tour:update"), requireTourDataScope, mediaController.associate);
 router.put("/tours/:tourId/order", authenticate, requireDefaultOrganizationMember, requirePermission("tour:update"), requireTourDataScope, mediaController.reorder);

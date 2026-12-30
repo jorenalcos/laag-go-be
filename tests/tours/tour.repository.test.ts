@@ -86,6 +86,7 @@ describe("Tour Repository", () => {
         },
         include: {
           TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
+          TourDestination: { include: { Destination: { include: { CoverMedia: true } } }, orderBy: { createdAt: "asc" } },
           ItineraryTemplate: {
             include: {
               ItineraryTemplateStop: {
@@ -145,7 +146,7 @@ describe("Tour Repository", () => {
         skip: 0,
         take: 10,
         orderBy: { createdAt: "desc" },
-        include: { TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } },
+        include: { TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }, TourDestination: { include: { Destination: { include: { CoverMedia: true } } }, orderBy: { createdAt: "asc" } } },
       });
 
       expect(result).toEqual(tours);
@@ -166,7 +167,7 @@ describe("Tour Repository", () => {
         skip: 0,
         take: 10,
         orderBy: { createdAt: "desc" },
-        include: { TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } },
+        include: { TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }, TourDestination: { include: { Destination: { include: { CoverMedia: true } } }, orderBy: { createdAt: "asc" } } },
       });
     });
   });
@@ -299,6 +300,7 @@ describe("Tour Repository", () => {
         },
         include: {
           TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
+          TourDestination: { include: { Destination: { include: { CoverMedia: true } } }, orderBy: { createdAt: "asc" } },
           ItineraryTemplate: {
             include: {
               ItineraryTemplateStop: {
@@ -341,7 +343,7 @@ describe("Tour Repository", () => {
         skip: 0,
         take: 12,
         orderBy: { createdAt: "desc" },
-        include: { TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } },
+        include: { TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }, TourDestination: { include: { Destination: { include: { CoverMedia: true } } }, orderBy: { createdAt: "asc" } } },
       });
 
       expect(result).toEqual(tours);
@@ -365,7 +367,7 @@ describe("Tour Repository", () => {
         skip: 0,
         take: 12,
         orderBy: { createdAt: "desc" },
-        include: { TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } },
+        include: { TourMedia: { include: { MediaAsset: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }, TourDestination: { include: { Destination: { include: { CoverMedia: true } } }, orderBy: { createdAt: "asc" } } },
       });
     });
   });
@@ -408,6 +410,23 @@ describe("Tour Repository", () => {
 
       expect(result).toBe(10);
     });
+  });
+
+  it("filters public tours and counts by an active destination slug", async () => {
+    mockPrisma.tour.findMany.mockResolvedValue([]);
+    await tourRepository.findPublicMany({ skip: 0, take: 12, destination: "moalboal" });
+    expect(mockPrisma.tour.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        status: "PUBLISHED",
+        Organization: { status: "ACTIVE" },
+        TourDestination: { some: { Destination: { slug: "moalboal", status: "ACTIVE" } } },
+      }),
+    }));
+    mockPrisma.tour.count.mockResolvedValue(0);
+    await tourRepository.countPublic(undefined, "moalboal");
+    expect(mockPrisma.tour.count).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ TourDestination: { some: { Destination: { slug: "moalboal", status: "ACTIVE" } } } }),
+    }));
   });
 
   describe("findItineraryTemplate", () => {

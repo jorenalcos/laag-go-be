@@ -24,6 +24,7 @@ vi.mock("../../src/modules/tours/tour.controller", () => ({
     list: state.list,
     getById: state.handler,
     update: state.handler,
+    setDestinations: state.handler,
     updateStatus: state.handler,
     archive: state.handler,
   },
@@ -60,5 +61,18 @@ describe("tour routes data scope", () => {
 
     expect(response.status).toBe(200);
     expect(state.list).toHaveBeenCalledOnce();
+  });
+
+  it("requires tour:update for destination assignment", async () => {
+    state.user = { ...state.user!, role: "ADMIN", dataScope: "ALL", permissions: ["tour:read"] };
+    state.handler.mockImplementation((_req: express.Request, res: express.Response) => res.status(200).json({ success: true }));
+
+    const denied = await request(app).patch("/tours/tour-1/destinations").send({ destinationIds: [] });
+    expect(denied.status).toBe(403);
+
+    state.user.permissions = ["tour:update"];
+    const allowed = await request(app).patch("/tours/tour-1/destinations").send({ destinationIds: [] });
+    expect(allowed.status).toBe(200);
+    expect(state.handler).toHaveBeenCalledOnce();
   });
 });

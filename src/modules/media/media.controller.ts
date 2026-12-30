@@ -10,7 +10,7 @@ function handle(error: unknown, next: NextFunction, res: Response) {
 }
 
 export const mediaController = {
-  async upload(req: Request, res: Response, next: NextFunction) {
+  async upload(req: Request, res: Response, next: NextFunction, folder = "laaggo/tours") {
     try {
       if (!req.file) {
         return res.status(400).json({
@@ -18,8 +18,6 @@ export const mediaController = {
           message: "Please provide an image file.",
         });
       }
-
-      const folder = "laaggo/tours";
 
       const image = await persistUploadedImage(req.file.buffer, { folder });
 

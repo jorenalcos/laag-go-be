@@ -208,6 +208,7 @@ model MediaAsset {
   bytes     Int
   createdAt DateTime    @default(now())
   TourMedia TourMedia[]
+  DestinationCover Destination[] @relation("DestinationCover")
 
   @@index([createdAt])
 }
@@ -308,12 +309,45 @@ model Tour {
   defaultItineraryTemplateId String?
   Inquiry                    Inquiry[]
   TourMedia                  TourMedia[]
+  TourDestination            TourDestination[]
   ItineraryTemplate          ItineraryTemplate? @relation(fields: [defaultItineraryTemplateId], references: [id])
   Organization               Organization       @relation(fields: [organizationId], references: [id])
 
   @@unique([organizationId, slug])
   @@index([defaultItineraryTemplateId])
   @@index([status, title])
+}
+
+model Destination {
+  id              String             @id
+  slug            String             @unique
+  name            String
+  description     String?
+  country         String
+  region          String?
+  city            String?
+  status          DestinationStatus  @default(ACTIVE)
+  coverMediaId    String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime
+  CoverMedia      MediaAsset?        @relation("DestinationCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
+  TourDestination TourDestination[]
+
+  @@index([status, country, name])
+  @@index([coverMediaId])
+}
+
+model TourDestination {
+  id            String      @id
+  tourId        String
+  destinationId String
+  createdAt     DateTime    @default(now())
+  Tour          Tour        @relation(fields: [tourId], references: [id], onDelete: Cascade)
+  Destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  @@unique([tourId, destinationId])
+  @@index([destinationId, tourId])
+  @@index([tourId])
 }
 
 model InquiryAssignment {
@@ -543,6 +577,12 @@ enum QuotationStatus {
 enum TourStatus {
   DRAFT
   PUBLISHED
+  ARCHIVED
+}
+
+enum DestinationStatus {
+  ACTIVE
+  INACTIVE
   ARCHIVED
 }
 

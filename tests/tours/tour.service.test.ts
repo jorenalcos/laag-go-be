@@ -201,6 +201,14 @@ describe("Tour Service", () => {
     });
   });
 
+  describe("listPublic", () => {
+    it("passes the destination filter to both the page and published result count", async () => {
+      await tourService.listPublic({ page: 1, limit: 12, destination: "moalboal" });
+      expect(mockRepository.findPublicMany).toHaveBeenCalledWith(expect.objectContaining({ destination: "moalboal" }));
+      expect(mockRepository.countPublic).toHaveBeenCalledWith(undefined, "moalboal");
+    });
+  });
+
   describe("getById", () => {
     it("should return a tour by ID", async () => {
       const result = await tourService.getById("tour-001");

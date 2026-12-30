@@ -75,7 +75,12 @@ export const publicToursQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(12),
   search: z.string().trim().max(160).optional(),
+  destination: z.string().trim().min(1).max(160).optional(),
 });
+
+export const tourDestinationsSchema = z.object({
+  destinationIds: z.array(z.string().trim().min(1)).max(50),
+}).strict();
 
 export type CreateTourInput = z.infer<typeof createTourSchema>;
 export type UpdateTourInput = z.infer<typeof updateTourSchema>;

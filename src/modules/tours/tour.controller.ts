@@ -11,12 +11,14 @@ import {
   tourParamsSchema,
   listToursQuerySchema,
   publicToursQuerySchema,
+  tourDestinationsSchema,
 } from "./tour.validation";
 
 import {
   tourService,
   TourError,
 } from "./tour.service";
+import { destinationService, DestinationError } from "../destinations/destination.service";
 
 function handleError(
   error: unknown,
@@ -238,6 +240,19 @@ export const tourController = {
       });
     } catch (error) {
       return handleError(error, next, res);
+    }
+  },
+
+  async setDestinations(req: Request, res: Response, next: NextFunction) {
+    try {
+      const params = tourParamsSchema.safeParse(req.params);
+      const body = tourDestinationsSchema.safeParse(req.body);
+      if (!params.success || !body.success) return res.status(400).json({ success: false, message: "Validation failed" });
+      const tour = await destinationService.assignTour(params.data.id, body.data.destinationIds);
+      return res.status(200).json({ success: true, data: { tour } });
+    } catch (error) {
+      if (error instanceof DestinationError) return res.status(error.statusCode).json({ success: false, message: error.message });
+      return next(error);
     }
   },
 };

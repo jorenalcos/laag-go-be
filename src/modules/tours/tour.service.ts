@@ -314,11 +314,12 @@ export const tourService = {
       skip: (query.page - 1) * query.limit,
       take: query.limit,
       search: query.search,
+      destination: query.destination,
     };
 
     const [items, total] = await Promise.all([
       tourRepository.findPublicMany(filters),
-      tourRepository.countPublic(query.search),
+      tourRepository.countPublic(query.search, query.destination),
     ]);
 
     return {

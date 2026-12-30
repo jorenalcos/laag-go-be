@@ -8,6 +8,9 @@ const tourMediaInclude = {
     orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }],
   },
 };
+const tourDestinationInclude = {
+  TourDestination: { include: { Destination: { include: { CoverMedia: true } } }, orderBy: { createdAt: "asc" as const } },
+};
 
 export const tourRepository = {
   findOrganizationBySlug(slug: string) {
@@ -32,6 +35,7 @@ export const tourRepository = {
       where: { id, organizationId },
       include: {
         ...tourMediaInclude,
+        ...tourDestinationInclude,
         ItineraryTemplate: {
           include: {
             ItineraryTemplateStop: {
@@ -81,7 +85,7 @@ export const tourRepository = {
       skip: filters.skip,
       take: filters.take,
       orderBy: { createdAt: "desc" },
-      include: tourMediaInclude,
+      include: { ...tourMediaInclude, ...tourDestinationInclude },
     });
   },
 
@@ -155,6 +159,7 @@ export const tourRepository = {
       },
       include: {
         ...tourMediaInclude,
+        ...tourDestinationInclude,
         ItineraryTemplate: {
           include: {
             ItineraryTemplateStop: {
@@ -173,6 +178,7 @@ export const tourRepository = {
     skip: number;
     take: number;
     search?: string;
+    destination?: string;
   }) {
     return prisma.tour.findMany({
       where: {
@@ -186,15 +192,16 @@ export const tourRepository = {
             mode: "insensitive",
           },
         }),
+        ...(filters.destination && { TourDestination: { some: { Destination: { slug: filters.destination, status: "ACTIVE" } } } }),
       },
       skip: filters.skip,
       take: filters.take,
       orderBy: { createdAt: "desc" },
-      include: tourMediaInclude,
+      include: { ...tourMediaInclude, ...tourDestinationInclude },
     });
   },
 
-  countPublic(search?: string) {
+  countPublic(search?: string, destination?: string) {
     return prisma.tour.count({
       where: {
         status: TourStatus.PUBLISHED,
@@ -207,6 +214,7 @@ export const tourRepository = {
             mode: "insensitive",
           },
         }),
+        ...(destination && { TourDestination: { some: { Destination: { slug: destination, status: "ACTIVE" } } } }),
       },
     });
   },

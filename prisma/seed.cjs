@@ -12,6 +12,8 @@ const permissions = [
   ["dashboard:view", "View Dashboard"],
 
   // Tours
+  ["destination:read", "View Destinations"],
+  ["destination:manage", "Manage Destinations"],
   ["tour:create", "Create Tours"],
   ["tour:read", "View Tours"],
   ["tour:update", "Update Tours"],
@@ -144,11 +146,11 @@ const roles = [
   },
 ];
 
-async function seedPermissions() {
+async function seedPermissions(db = prisma) {
   const permissionMap = new Map();
 
   for (const [code, name] of permissions) {
-    const permission = await prisma.permission.upsert({
+    const permission = await db.permission.upsert({
       where: { code },
       update: {
         name,
@@ -170,13 +172,13 @@ async function seedPermissions() {
   return permissionMap;
 }
 
-async function seedRoles(permissionMap) {
+async function seedRoles(permissionMap, db = prisma) {
   const roleMap = new Map();
 
   for (const roleData of roles) {
     const { permissions: rolePermissions, ...roleFields } = roleData;
 
-    const role = await prisma.role.upsert({
+    const role = await db.role.upsert({
       where: { code: roleFields.code },
       update: {
         name: roleFields.name,
@@ -197,7 +199,7 @@ async function seedRoles(permissionMap) {
 
     const desiredPermissions = new Set(rolePermissions);
 
-    const existingRolePermissions = await prisma.rolePermission.findMany({
+    const existingRolePermissions = await db.rolePermission.findMany({
       where: { roleId: role.id },
       include: {
         Permission: {
@@ -213,7 +215,7 @@ async function seedRoles(permissionMap) {
       .map((item) => item.permissionId);
 
     if (stalePermissionIds.length > 0) {
-      await prisma.rolePermission.deleteMany({
+      await db.rolePermission.deleteMany({
         where: {
           roleId: role.id,
           permissionId: { in: stalePermissionIds },
@@ -230,7 +232,7 @@ async function seedRoles(permissionMap) {
         );
       }
 
-      await prisma.rolePermission.upsert({
+      await db.rolePermission.upsert({
         where: {
           roleId_permissionId: {
             roleId: role.id,
@@ -364,11 +366,15 @@ async function main() {
   console.log("LaagGo database seeding completed successfully.");
 }
 
-main()
-  .catch((error) => {
-    console.error("Database seeding failed:", error);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+if (require.main === module) {
+  main()
+    .catch((error) => {
+      console.error("Database seeding failed:", error);
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}
+
+module.exports = { roles, seedPermissions, seedRoles };

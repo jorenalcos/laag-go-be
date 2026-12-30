@@ -42,6 +42,12 @@ router.get(
 );
 
 router.patch(
+  "/:id/destinations",
+  requirePermission("tour:update"),
+  tourController.setDestinations
+);
+
+router.patch(
   "/:id",
   requirePermission("tour:update"),
   tourController.update
